@@ -8,7 +8,7 @@ I ran the work as a gated five-phase workflow with Claude Code. Claude proposes;
 |---|---|---|---|
 | 1. Requirements and plan | A requirements analysis that only asked questions ([01-requirements-analysis.md](01-requirements-analysis.md)), then a plan in plan mode, with multiple-choice decisions ([02-plan.md](02-plan.md)) | Every open behavior answered by me; plan approved | Abbreviations everywhere (override 1); a layered layout I replaced with vertical slices (override 2) |
 | 2. Architecture and specification | `docs/architecture.md`, `docs/specification.md` (every acceptance criterion mapped to named tests), `docs/reviewer.md` | Documents approved before more code | Claude had skipped this phase (slip 1) |
-| 3. Implementation, one slice at a time | Code and tests per slice, with the skill named for the step | Build with warnings as errors, focused tests, then a read-only review in a separate session; I read every report before any fix | 21 findings over four code reviews, none high; about a third were tests that could pass while the code was wrong |
+| 3. Implementation, one slice at a time | Code and tests per slice, with the skill named for the step | Build with warnings as errors, focused tests, then a read-only reviewer agent with a fresh context; I read every report before any fix | 21 findings over four code reviews, none high; about a third were tests that could pass while the code was wrong |
 | 4. Documentation | README, `.http` file, this folder | A fifth read-only review of the documents against the code and the git history | 13 findings: claims the record did not support, such as "more than 110 tests" and "one commit per step" |
 | 5. Delivery | Manual run of all four endpoints | I run the `.http` file and read this folder in my own words before submitting | A false alarm from Claude's own test script (mistake 12) |
 
@@ -30,6 +30,8 @@ I ran the work as a gated five-phase workflow with Claude Code. Claude proposes;
 | 6 | Accepted letters from any alphabet in usernames. | Chose the letters a to z only, after the reviewer showed that a Cyrillic "а" lets "аlice" and "alice" both exist. | Closes a look-alike gap and is easier to explain. |
 | 7 | Was ready to fix review findings directly. | Read each report first and approved the fixes. | No code changed without me seeing why. |
 | 8 | Followed the skill: facts in a short `AGENTS.md`, and a `CLAUDE.md` that only imports it. | Asked for a complete `CLAUDE.md` of about 100 lines. | A feature prompt now needs only entities, endpoints and rules; [prompts.md](prompts.md) section 12 shows one. |
+| 9 | Added my pasted review standards to `reviewer.md` and, from the same paste, a rule to run `/simplify` after every slice. | Asked where that skill comes from and whether it belongs in a review. The standards I had pasted were written for TypeScript; I asked for C# rules. | `/simplify` edits code itself, which would skip my approval gate, so it was removed. The review now loads `dotnet-clean-code-review` in review mode, and the standards are C# rules (methods over 30 lines, more than 3 related parameters, no `object` or `dynamic`). |
+
 ## Where Claude was wrong, and how it was caught
 
 | # | Mistake | Caught by | Fix |
@@ -48,12 +50,13 @@ I ran the work as a gated five-phase workflow with Claude Code. Claude proposes;
 | 12 | During the manual check, Claude reported that valid GET requests returned 400. Its own script had sent a JavaScript Object Notation content type with an empty body. | Claude, by comparing a request with and without the header before reporting a bug | Recorded as a false alarm; the `.http` file sends no content type on GET. |
 | 13 | A build comment said unused usings fail the build; they did not, because no severity was set. | Reviewer finding 4.4, proved with a scratch copy | The rule is now a warning, and a planted unused using fails the build. |
 | 14 | The first drafts of this folder overstated the record ("more than 110 tests", "one commit per step"). | Review 5 | Every claim now matches the tests and the git history. |
+| 15 | The toolchain and the progress record listed `csharp-xunit` as used in steps 2 to 8. The plan named it, but the session never loaded it. | A final check of the session record against [toolchain.md](toolchain.md) | Both now list it as planned but not loaded. Lesson: record a skill as used only when it was loaded, not because the plan named it. |
 
 ## Where Claude helped most
 
 - **Questions before answers.** The first analysis asked 11 questions instead of inventing behavior. Every answer became a numbered decision in the plan.
 - **Checking facts instead of assuming them.** FastEndpoints 9 targets .NET 10 only, so version 8.3.0 was chosen. FluentAssertions 8 and MediatR 13 need commercial licenses. A throwaway probe showed how FastEndpoints names a malformed identifier in a request body, so the specification is based on real behavior.
-- **Separate reviewers.** A read-only session, pinned to a commit and told which decisions were deliberate, finds what the writing session cannot see in its own work.
+- **Separate reviewers.** A read-only agent with a fresh context, pinned to a commit and told which decisions were deliberate, finds what the writing session cannot see in its own work.
 - **Tests that check the documents.** `ErrorCatalogueTests` reads the error catalogue from `docs/specification.md` and compares it with the code. Changing one message in the specification made the test fail, as intended.
 
 ## The flow I would use next time

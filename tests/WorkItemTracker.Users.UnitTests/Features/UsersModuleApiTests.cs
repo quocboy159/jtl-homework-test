@@ -10,6 +10,7 @@ public sealed class UsersModuleApiTests
     [Fact]
     public async Task UserExistsAsync_WhenUserExists_ReturnsTrue()
     {
+        // Arrange
         var user = User.Create(Username.Create("alice").Value);
         await using (var context = _database.CreateContext())
         {
@@ -18,18 +19,26 @@ public sealed class UsersModuleApiTests
         }
 
         await using var readContext = _database.CreateContext();
-        var exists = await new UsersModuleApi(readContext).UserExistsAsync(user.Id.Value, CancellationToken.None);
+        var api = new UsersModuleApi(readContext);
 
+        // Act
+        var exists = await api.UserExistsAsync(user.Id.Value, CancellationToken.None);
+
+        // Assert
         exists.ShouldBeTrue();
     }
 
     [Fact]
     public async Task UserExistsAsync_WhenUserDoesNotExist_ReturnsFalse()
     {
+        // Arrange
         await using var context = _database.CreateContext();
+        var api = new UsersModuleApi(context);
 
-        var exists = await new UsersModuleApi(context).UserExistsAsync(Guid.NewGuid(), CancellationToken.None);
+        // Act
+        var exists = await api.UserExistsAsync(Guid.NewGuid(), CancellationToken.None);
 
+        // Assert
         exists.ShouldBeFalse();
     }
 }

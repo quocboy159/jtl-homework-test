@@ -26,6 +26,7 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFac
     [Fact]
     public async Task ListWorkItems_ReturnsOnlyAssigneesItemsInOrder()
     {
+        // Arrange
         var alice = await _client.CreateUserAsync("list.alice");
         var bob = await _client.CreateUserAsync("list.bob");
         var start = _clock.GetUtcNow();
@@ -33,8 +34,10 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFac
         await CreateWorkItemAtAsync("Bob only", bob, start.AddMinutes(1));
         var aliceEarlier = await CreateWorkItemAtAsync("Alice earlier", alice, start);
 
+        // Act
         var response = await _client.GetAsync($"/work-items?assigneeId={alice}");
 
+        // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var workItems = await response.Content.ReadFromJsonAsync<List<WorkItemBody>>();
         workItems.ShouldNotBeNull();
@@ -46,10 +49,13 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFac
     [Fact]
     public async Task ListWorkItems_ForUserWithoutItems_ReturnsEmptyList()
     {
+        // Arrange
         var userWithoutWork = await _client.CreateUserAsync("list.idle");
 
+        // Act
         var response = await _client.GetAsync($"/work-items?assigneeId={userWithoutWork}");
 
+        // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var workItems = await response.Content.ReadFromJsonAsync<List<WorkItemBody>>();
         workItems.ShouldNotBeNull();
@@ -59,8 +65,13 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFac
     [Fact]
     public async Task ListWorkItems_ForUnknownUser_Returns404()
     {
-        var response = await _client.GetAsync($"/work-items?assigneeId={Guid.NewGuid()}");
+        // Arrange
+        var unknownUser = Guid.NewGuid();
 
+        // Act
+        var response = await _client.GetAsync($"/work-items?assigneeId={unknownUser}");
+
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.NotFound);
         problem.Errors().ShouldContain(("generalErrors", "WorkItems.AssigneeNotFound"));
     }
@@ -68,8 +79,10 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFac
     [Fact]
     public async Task ListWorkItems_WithoutAssigneeId_Returns400()
     {
+        // Act
         var response = await _client.GetAsync("/work-items");
 
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
         problem.Errors().ShouldContain(("assigneeId", "WorkItems.AssigneeEmpty"));
     }
@@ -77,8 +90,10 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFac
     [Fact]
     public async Task ListWorkItems_WithEmptyAssigneeId_Returns400()
     {
+        // Act
         var response = await _client.GetAsync($"/work-items?assigneeId={Guid.Empty}");
 
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
         problem.Errors().ShouldContain(("assigneeId", "WorkItems.AssigneeEmpty"));
     }
@@ -86,8 +101,10 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFac
     [Fact]
     public async Task ListWorkItems_WithMalformedAssigneeId_Returns400()
     {
+        // Act
         var response = await _client.GetAsync("/work-items?assigneeId=not-a-guid");
 
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
         problem.Errors().Select(error => error.Name).ShouldContain("assigneeId");
     }

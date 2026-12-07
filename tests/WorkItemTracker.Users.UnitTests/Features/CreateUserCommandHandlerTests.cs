@@ -13,8 +13,10 @@ public sealed class CreateUserCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WithFreeUsername_SavesUserAndReturnsIt()
     {
+        // Act
         var result = await HandleAsync("  Alice  ");
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Username.ShouldBe("Alice");
         await using var context = _database.CreateContext();
@@ -25,8 +27,10 @@ public sealed class CreateUserCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WithInvalidUsername_ReturnsValidationErrorAndSavesNothing()
     {
+        // Act
         var result = await HandleAsync("bad!name");
 
+        // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(UserErrors.UsernameCharacters);
         result.Error.Type.ShouldBe(ErrorType.Validation);
@@ -39,10 +43,13 @@ public sealed class CreateUserCommandHandlerTests
     [InlineData("ALICE")]
     public async Task HandleAsync_WhenUsernameIsTakenInAnyCase_ReturnsConflict(string secondUsername)
     {
+        // Arrange
         await HandleAsync("alice");
 
+        // Act
         var result = await HandleAsync(secondUsername);
 
+        // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("Users.UsernameTaken");
         result.Error.Type.ShouldBe(ErrorType.Conflict);

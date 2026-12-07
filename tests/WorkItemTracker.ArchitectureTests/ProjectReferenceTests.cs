@@ -33,12 +33,15 @@ public sealed class ProjectReferenceTests
     [MemberData(nameof(AllowedReferences))]
     public void Project_ReferencesOnlyAllowedProjects(string project, string[] allowed)
     {
+        // Arrange
         var assembly = Assembly.Load(project);
 
+        // Act
         var ownReferences = assembly.GetReferencedAssemblies()
             .Select(reference => reference.Name!)
             .Where(name => name.StartsWith("WorkItemTracker.", StringComparison.Ordinal));
 
+        // Assert
         ownReferences.Except(allowed).ShouldBeEmpty($"{project} references a project it must not use.");
     }
 }

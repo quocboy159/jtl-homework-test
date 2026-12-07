@@ -67,7 +67,10 @@ tests/WorkItemTracker.ArchitectureTests/   project references and module boundar
 - Run: `dotnet run --project src/Host/WorkItemTracker.Host`, then `/swagger` or `requests/WorkItemTracker.http`. No migrations.
 
 ## Tests
-- Names `Method_Scenario_ExpectedResult`, arrange-act-assert, Shouldly. Theories for boundary values (shortest, longest, one past each).
+- Names `Method_Scenario_ExpectedResult`, Shouldly. Theories for boundary values (shortest, longest, one past each).
+- Arrange-act-assert, each part marked with a `// Arrange`, `// Act` or `// Assert` comment and a blank line between them.
+  Leave out `// Arrange` when there is nothing to set up; one call under test per `// Act`; write `// Act and assert`
+  when the call is the check (`ModuleBoundaryTests.AssertNoDependency`). Shared setup goes in fields or private helpers.
 - Handler tests: `TestDatabase` (a fresh InMemory DbContext per test) and hand-written fakes such as `FakeUsersModuleApi`; no mocking library.
 - Integration tests: `WebApplicationFactory<Program>`; helpers `client.CreateUserAsync(...)`, `response.ShouldBeProblemAsync(status)`,
   `problem.Errors()`. Swap time with `FakeTimeProvider` through `ConfigureTestServices`.
@@ -87,6 +90,19 @@ tests/WorkItemTracker.ArchitectureTests/   project references and module boundar
 - A GET sent with a JSON content type and an empty body returns 400: FastEndpoints tries to read the body.
 - `FakeTimeProvider.SetUtcNow` cannot move backwards; use `AdjustTime`.
 - NetArchTest passes on a filter that matches no type: keep the guard test in `ModuleBoundaryTests`.
+
+## Skills (load before the matching work; project skills are in `.claude/skills/`, the rest are user level)
+| Work | Skill |
+|---|---|
+| Aggregates, value objects, factories, invariants | `ddd` |
+| Typed identifiers and their value converters (`Guid.NewGuid`, not `CreateVersion7`, on .NET 8) | `dotnet-strongly-typed-ids` |
+| Handlers injected into endpoints, registration, no mediator | `dotnet-remove-mediatr` |
+| A new question between modules | `dotnet-choose-communication-style` (record the answer in `docs/adr/`) |
+| Tests: arrange-act-assert, theories, names | `csharp-xunit` |
+| Async, cancellation tokens, sealed types, nullable | `csharp-async`, `dotnet-best-practices` |
+| Package versions, `Directory.Build.props` | `dotnet-central-package-management` |
+| The read-only review after a slice | `dotnet-clean-code-review` with `docs/reviewer.md` |
+| Changes to this file | `dotnet-agents-md-setup` |
 
 ## Workflow
 - Docs first: change `docs/specification.md` (routes, codes, criteria) before the code, and get approval.

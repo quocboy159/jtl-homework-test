@@ -11,8 +11,10 @@ public sealed class WorkItemNameTests
     [InlineData("\t\n")]
     public void Create_WithNoText_ReturnsNameEmpty(string? value)
     {
+        // Act
         var result = WorkItemName.Create(value);
 
+        // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(WorkItemErrors.NameEmpty);
     }
@@ -22,10 +24,13 @@ public sealed class WorkItemNameTests
     [InlineData(200)]
     public void Create_WithLengthAtLimits_Succeeds(int length)
     {
+        // Arrange
         var value = new string('a', length);
 
+        // Act
         var result = WorkItemName.Create(value);
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.ShouldBe(value);
     }
@@ -33,8 +38,13 @@ public sealed class WorkItemNameTests
     [Fact]
     public void Create_WithLengthAboveLimit_ReturnsNameTooLong()
     {
-        var result = WorkItemName.Create(new string('a', 201));
+        // Arrange
+        var value = new string('a', 201);
 
+        // Act
+        var result = WorkItemName.Create(value);
+
+        // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(WorkItemErrors.NameTooLong);
     }
@@ -42,8 +52,13 @@ public sealed class WorkItemNameTests
     [Fact]
     public void Create_WithSurroundingWhitespace_TrimsBeforeCheckingLength()
     {
-        var result = WorkItemName.Create($"  {new string('a', 200)}  ");
+        // Arrange
+        var value = $"  {new string('a', 200)}  ";
 
+        // Act
+        var result = WorkItemName.Create(value);
+
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.Length.ShouldBe(200);
     }

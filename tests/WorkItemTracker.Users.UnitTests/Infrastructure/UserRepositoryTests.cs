@@ -11,13 +11,16 @@ public sealed class UserRepositoryTests
     [Fact]
     public async Task AddAsync_WithNewUser_SavesUser()
     {
+        // Arrange
         var user = User.Create(Username.Create("alice").Value);
 
+        // Act
         await using (var context = _database.CreateContext())
         {
             await new UserRepository(context).AddAsync(user, CancellationToken.None);
         }
 
+        // Assert
         await using var readContext = _database.CreateContext();
         var saved = await readContext.Users.SingleAsync();
         saved.Id.ShouldBe(user.Id);
@@ -30,24 +33,30 @@ public sealed class UserRepositoryTests
     [InlineData("Alice")]
     public async Task IsUsernameTakenAsync_WhenSameNameExistsInAnyCase_ReturnsTrue(string candidate)
     {
+        // Arrange
         await SaveUserAsync("alice");
         await using var context = _database.CreateContext();
+        var repository = new UserRepository(context);
 
-        var taken = await new UserRepository(context)
-            .IsUsernameTakenAsync(Username.Create(candidate).Value, CancellationToken.None);
+        // Act
+        var taken = await repository.IsUsernameTakenAsync(Username.Create(candidate).Value, CancellationToken.None);
 
+        // Assert
         taken.ShouldBeTrue();
     }
 
     [Fact]
     public async Task IsUsernameTakenAsync_WhenNameIsFree_ReturnsFalse()
     {
+        // Arrange
         await SaveUserAsync("alice");
         await using var context = _database.CreateContext();
+        var repository = new UserRepository(context);
 
-        var taken = await new UserRepository(context)
-            .IsUsernameTakenAsync(Username.Create("bob").Value, CancellationToken.None);
+        // Act
+        var taken = await repository.IsUsernameTakenAsync(Username.Create("bob").Value, CancellationToken.None);
 
+        // Assert
         taken.ShouldBeFalse();
     }
 

@@ -19,8 +19,13 @@ public sealed class CreateWorkItemCommandHandlerTests
     [Fact]
     public async Task HandleAsync_ForExistingAssignee_SavesWorkItemWithClockTime()
     {
-        var result = await HandleAsync(new CreateWorkItemCommand("  Write the report  ", ExistingUser));
+        // Arrange
+        var command = new CreateWorkItemCommand("  Write the report  ", ExistingUser);
 
+        // Act
+        var result = await HandleAsync(command);
+
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Name.ShouldBe("Write the report");
         result.Value.AssigneeId.ShouldBe(ExistingUser);
@@ -36,10 +41,13 @@ public sealed class CreateWorkItemCommandHandlerTests
     [Fact]
     public async Task HandleAsync_ForUnknownAssignee_ReturnsNotFoundAndSavesNothing()
     {
-        var unknownUser = Guid.NewGuid();
+        // Arrange
+        var command = new CreateWorkItemCommand("Write the report", Guid.NewGuid());
 
-        var result = await HandleAsync(new CreateWorkItemCommand("Write the report", unknownUser));
+        // Act
+        var result = await HandleAsync(command);
 
+        // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("WorkItems.AssigneeNotFound");
         result.Error.Type.ShouldBe(ErrorType.NotFound);
@@ -51,8 +59,13 @@ public sealed class CreateWorkItemCommandHandlerTests
     [InlineData("   ")]
     public async Task HandleAsync_WithEmptyName_ReturnsNameEmptyWithoutAskingUsers(string name)
     {
-        var result = await HandleAsync(new CreateWorkItemCommand(name, ExistingUser));
+        // Arrange
+        var command = new CreateWorkItemCommand(name, ExistingUser);
 
+        // Act
+        var result = await HandleAsync(command);
+
+        // Assert
         result.Error.ShouldBe(WorkItemErrors.NameEmpty);
         _usersModuleApi.Calls.ShouldBe(0);
         await AssertNothingSavedAsync();
@@ -61,8 +74,13 @@ public sealed class CreateWorkItemCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WithTooLongName_ReturnsNameTooLong()
     {
-        var result = await HandleAsync(new CreateWorkItemCommand(new string('a', 201), ExistingUser));
+        // Arrange
+        var command = new CreateWorkItemCommand(new string('a', 201), ExistingUser);
 
+        // Act
+        var result = await HandleAsync(command);
+
+        // Assert
         result.Error.ShouldBe(WorkItemErrors.NameTooLong);
         await AssertNothingSavedAsync();
     }
@@ -70,8 +88,13 @@ public sealed class CreateWorkItemCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WithEmptyAssignee_ReturnsAssigneeEmptyWithoutAskingUsers()
     {
-        var result = await HandleAsync(new CreateWorkItemCommand("Write the report", Guid.Empty));
+        // Arrange
+        var command = new CreateWorkItemCommand("Write the report", Guid.Empty);
 
+        // Act
+        var result = await HandleAsync(command);
+
+        // Assert
         result.Error.ShouldBe(WorkItemErrors.AssigneeEmpty);
         _usersModuleApi.Calls.ShouldBe(0);
         await AssertNothingSavedAsync();

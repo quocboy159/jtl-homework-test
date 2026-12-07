@@ -2,7 +2,7 @@
 
 The prompts that shaped the work, grouped by the phase of my workflow and in the order I sent them. My prompts are quoted as typed. For each one: why I wrote it, the technique behind it, and what changed because of it.
 
-All work ran in one main Claude Code session, with separate read-only sessions for the reviews; the conversation was summarized once when it grew long. Short replies such as "yes" are listed only where they passed a gate. [judgment.md](judgment.md) shows how the gates worked and where the order slipped.
+All work ran in one main Claude Code session; each review ran in a read-only helper agent with a fresh context, started from that session; the conversation was summarized once when it grew long. Short replies such as "yes" are listed only where they passed a gate. [judgment.md](judgment.md) shows how the gates worked and where the order slipped.
 
 ## Phase 1: requirements and plan
 
@@ -174,6 +174,8 @@ yes
 
 ## Phase 3: implementation, one slice at a time
 
+I wrote no prompt per slice. The approved plan, the specification and the workflow drove the slices, and Claude stopped at each review gate. My input in this phase was reading each review report and approving or rejecting its fixes. That is why the prompts below are about the process, not the code.
+
 ### 8. Progress tracking
 
 **Why:** the plan said what to do, but nothing showed what had been done.
@@ -196,7 +198,7 @@ please commit because I have disable it, and please continue in the progress fil
 
 **Why:** a session that wrote the code is a weak reviewer of it.
 
-**Technique:** a separate read-only session; a pinned commit, because the working tree kept changing; the scope; the decisions already made, so they are not reported again; and a fixed output format ending in a verdict. The standing instructions are [docs/reviewer.md](../docs/reviewer.md). Review 2, shortened:
+**Technique:** a read-only helper agent with a fresh context, so it has not seen the conversation that wrote the code; a pinned commit, because the working tree kept changing; the scope; the decisions already made, so they are not reported again; and a fixed output format ending in a verdict. The standing instructions are [docs/reviewer.md](../docs/reviewer.md). Review 2, shortened:
 
 ```text
 You are a read-only code reviewer. Follow docs/reviewer.md exactly. You MUST NOT edit, create or
@@ -216,7 +218,7 @@ the output format of reviewer.md ... ending with "Approved" or "Changes requeste
 **Why:** to check whether adding PostgreSQL in Docker would let a Model Context Protocol server help the code.
 
 ```text
-if I use docker with postgreslq so the MCP will be leverage in the code?
+if I use docker with postgreslq so the MCP will be used but in-memory is fine now.
 ```
 
 ```text
@@ -228,6 +230,8 @@ add a line to toolchain.md saying a PostgreSQL MCP server would be the first one
 ### 12. A complete `CLAUDE.md`, so feature prompts stay short
 
 **Why:** the conventions were spread over the documents and repeated in prompts. One complete guide makes every later prompt carry only business content.
+
+**When:** sent near the end; it belongs right after the plan is approved, before step 2. That is the first thing I would move next time (see [judgment.md](judgment.md), slip 2).
 
 ```text
 yes, but for the CLAUDE.MD it should be With CLAUDE.md in place, your specification prompt becomes much shorter. Claude already knows your project structure, file naming, patterns, and conventions. The prompt only needs to describe the business-specific content: entities, endpoints, and business rules. around 100 lines?
@@ -248,6 +252,30 @@ Update the specification and its acceptance criteria first.
 ```
 
 Folders, file names, the handler, the error catalogue, registration and tests all follow from `CLAUDE.md`.
+
+### 13. Review standards, and rejecting `/simplify`
+
+**Why:** to make the coding standards part of every review, not only the final one.
+
+**Technique:** reuse a standards list I already had, then question what Claude did with it instead of accepting it.
+
+```text
+could you add this rule for reviewer.md? it mean the agent will pick it up for each review, right?
+Code Review Standards
+After completing any implementation, review the code for:
+- Functions longer than 30 lines (likely doing too much)
+- Logic duplicated more than twice (extract to utility)
+- Any `any` type usage in TypeScript (replace with real types)
+- Components with more than 3 props that could be grouped into an object
+- Missing error handling on async operations
+Run /simplify before presenting code to the user.
+```
+
+```text
+where is simplify skill? it it make sense to add for review? the TypeScript  is not in the project, please change to works with c#
+```
+
+**Result:** Claude explained that a reviewer reads `reviewer.md` only when its prompt says so, so `CLAUDE.md` now requires every review prompt to begin "Follow docs/reviewer.md exactly". The standards became C# rules in [docs/reviewer.md](../docs/reviewer.md) section 9. `/simplify` was removed: it is a built-in skill that changes code, which would skip my approval gate. The reviewer loads `dotnet-clean-code-review` in review mode instead ([judgment.md](judgment.md), override 9).
 
 ## Phase 5: delivery
 

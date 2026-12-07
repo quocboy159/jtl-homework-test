@@ -16,8 +16,13 @@ public sealed class UsersEndpointsTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task CreateUser_WithValidUsername_Returns201WithLocation()
     {
-        var response = await _client.PostAsJsonAsync("/users", new { username = "  Created.User  " });
+        // Arrange
+        var body = new { username = "  Created.User  " };
 
+        // Act
+        var response = await _client.PostAsJsonAsync("/users", body);
+
+        // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var user = await response.Content.ReadFromJsonAsync<UserBody>();
         user.ShouldNotBeNull();
@@ -36,8 +41,10 @@ public sealed class UsersEndpointsTests(WebApplicationFactory<Program> factory)
     [InlineData("аlice", "Users.UsernameCharacters")] // Cyrillic "а" that looks like the Latin "a"
     public async Task CreateUser_WithInvalidUsername_Returns400(string username, string expectedCode)
     {
+        // Act
         var response = await _client.PostAsJsonAsync("/users", new { username });
 
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
         problem.Errors().ShouldContain(("username", expectedCode));
     }
@@ -45,10 +52,13 @@ public sealed class UsersEndpointsTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task CreateUser_WithoutBody_Returns400()
     {
+        // Arrange
         using var content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
 
+        // Act
         var response = await _client.PostAsync("/users", content);
 
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
         problem.Errors().ShouldContain(("username", "Users.UsernameEmpty"));
     }
@@ -56,10 +66,13 @@ public sealed class UsersEndpointsTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task CreateUser_WhenUsernameTakenInOtherCase_Returns409()
     {
+        // Arrange
         (await _client.PostAsJsonAsync("/users", new { username = "taken.name" })).EnsureSuccessStatusCode();
 
+        // Act
         var response = await _client.PostAsJsonAsync("/users", new { username = "TAKEN.name" });
 
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.Conflict);
         problem.GetProperty("title").GetString().ShouldBe("Conflict");
         problem.Errors().ShouldContain(("generalErrors", "Users.UsernameTaken"));
@@ -68,11 +81,14 @@ public sealed class UsersEndpointsTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task GetUser_AfterCreate_ReturnsSameUser()
     {
+        // Arrange
         var createResponse = await _client.PostAsJsonAsync("/users", new { username = "Round.Trip" });
         var created = await createResponse.Content.ReadFromJsonAsync<UserBody>();
 
+        // Act
         var response = await _client.GetAsync(createResponse.Headers.Location);
 
+        // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var user = await response.Content.ReadFromJsonAsync<UserBody>();
         user.ShouldBe(created);
@@ -81,8 +97,13 @@ public sealed class UsersEndpointsTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task GetUser_Unknown_Returns404()
     {
-        var response = await _client.GetAsync($"/users/{Guid.NewGuid()}");
+        // Arrange
+        var unknownId = Guid.NewGuid();
 
+        // Act
+        var response = await _client.GetAsync($"/users/{unknownId}");
+
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.NotFound);
         problem.GetProperty("title").GetString().ShouldBe("Not Found");
         problem.Errors().ShouldContain(("generalErrors", "Users.NotFound"));
@@ -91,8 +112,10 @@ public sealed class UsersEndpointsTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task GetUser_MalformedId_Returns400()
     {
+        // Act
         var response = await _client.GetAsync("/users/not-a-guid");
 
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
         problem.Errors().Select(error => error.Name).ShouldContain("id");
     }
@@ -100,8 +123,10 @@ public sealed class UsersEndpointsTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task GetUser_EmptyId_Returns400()
     {
+        // Act
         var response = await _client.GetAsync($"/users/{Guid.Empty}");
 
+        // Assert
         var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
         problem.Errors().ShouldContain(("id", "Users.IdEmpty"));
     }

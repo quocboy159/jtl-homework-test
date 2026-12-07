@@ -16,6 +16,7 @@ public sealed class LayerTests
     [Fact]
     public void Domain_DoesNotDependOnWebOrDatabase()
     {
+        // Act and assert
         ModuleBoundaryTests.AssertNoDependency(Modules.UsersDomain, WebAndDatabase);
         ModuleBoundaryTests.AssertNoDependency(Modules.WorkItemsDomain, WebAndDatabase);
     }
@@ -23,12 +24,14 @@ public sealed class LayerTests
     [Fact]
     public void SharedKernel_DoesNotDependOnWebOrDatabase()
     {
+        // Act and assert
         ModuleBoundaryTests.AssertNoDependency(Modules.SharedKernel, WebAndDatabase);
     }
 
     [Fact]
     public void Infrastructure_DoesNotDependOnWeb()
     {
+        // Act and assert
         ModuleBoundaryTests.AssertNoDependency(Modules.UsersInfrastructure, "FastEndpoints", "Microsoft.AspNetCore");
         ModuleBoundaryTests.AssertNoDependency(Modules.WorkItemsInfrastructure, "FastEndpoints", "Microsoft.AspNetCore");
     }
@@ -36,13 +39,20 @@ public sealed class LayerTests
     [Fact]
     public void Handlers_DoNotDependOnWeb()
     {
-        foreach (var assembly in new[] { Modules.UsersFeatures, Modules.WorkItemsFeatures })
-        {
-            var result = Types.InAssembly(assembly)
+        // Arrange
+        var featureAssemblies = new[] { Modules.UsersFeatures, Modules.WorkItemsFeatures };
+
+        // Act
+        var results = featureAssemblies
+            .Select(assembly => Types.InAssembly(assembly)
                 .That().HaveNameEndingWith("Handler")
                 .ShouldNot().HaveDependencyOnAny("FastEndpoints", "Microsoft.AspNetCore")
-                .GetResult();
+                .GetResult())
+            .ToList();
 
+        // Assert
+        foreach (var result in results)
+        {
             result.IsSuccessful.ShouldBeTrue(ModuleBoundaryTests.Describe(result));
         }
     }

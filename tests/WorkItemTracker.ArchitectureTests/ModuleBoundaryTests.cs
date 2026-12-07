@@ -10,6 +10,7 @@ public sealed class ModuleBoundaryTests
     [Fact]
     public void WorkItems_UsesNothingFromUsersExceptPublicApi()
     {
+        // Act and assert
         foreach (var assembly in Modules.WorkItems)
         {
             AssertNoDependency(
@@ -23,6 +24,7 @@ public sealed class ModuleBoundaryTests
     [Fact]
     public void Users_UsesNothingFromWorkItems()
     {
+        // Act and assert
         foreach (var assembly in Modules.Users)
         {
             AssertNoDependency(assembly, "WorkItemTracker.WorkItems");
@@ -32,6 +34,7 @@ public sealed class ModuleBoundaryTests
     [Fact]
     public void SharedKernel_KnowsNoModule()
     {
+        // Act and assert
         AssertNoDependency(Modules.SharedKernel, "WorkItemTracker.Users", "WorkItemTracker.WorkItems");
         AssertNoDependency(Modules.SharedKernelEndpoints, "WorkItemTracker.Users", "WorkItemTracker.WorkItems");
     }
@@ -39,6 +42,7 @@ public sealed class ModuleBoundaryTests
     [Fact]
     public void UsersPublicApi_DependsOnNoOtherUsersProject()
     {
+        // Act and assert
         AssertNoDependency(
             Modules.UsersPublicApi,
             "WorkItemTracker.Users.Domain",
@@ -49,12 +53,14 @@ public sealed class ModuleBoundaryTests
     [Fact]
     public void UsersModuleApiImplementation_IsInternalAndSealed()
     {
+        // Act
         var result = Types.InAssembly(Modules.UsersFeatures)
             .That().ImplementInterface(typeof(IUsersModuleApi))
             .Should().NotBePublic()
             .And().BeSealed()
             .GetResult();
 
+        // Assert
         result.IsSuccessful.ShouldBeTrue(Describe(result));
     }
 
@@ -62,16 +68,23 @@ public sealed class ModuleBoundaryTests
     public void ModuleInternals_AreNotPublic()
     {
         // Endpoints, validators and handlers are reached through FastEndpoints and the module registration only.
-        foreach (var assembly in new[] { Modules.UsersFeatures, Modules.WorkItemsFeatures })
-        {
-            var result = Types.InAssembly(assembly)
+        // Arrange
+        var featureAssemblies = new[] { Modules.UsersFeatures, Modules.WorkItemsFeatures };
+
+        // Act
+        var results = featureAssemblies
+            .Select(assembly => Types.InAssembly(assembly)
                 .That().HaveNameEndingWith("Endpoint")
                 .Or().HaveNameEndingWith("Validator")
                 .Or().HaveNameEndingWith("Handler")
                 .Should().NotBePublic()
                 .And().BeSealed()
-                .GetResult();
+                .GetResult())
+            .ToList();
 
+        // Assert
+        foreach (var result in results)
+        {
             result.IsSuccessful.ShouldBeTrue(Describe(result));
         }
     }
@@ -80,15 +93,17 @@ public sealed class ModuleBoundaryTests
     public void DependencyCheck_FindsTheKnownCallFromWorkItemsToUsers()
     {
         // Guards the other tests: if the tool could not see dependencies, every "no dependency" rule would pass.
-        // A filter that matches no type also passes, so the type must be found first.
+        // Arrange: a filter that matches no type also passes, so the type must be found first.
         Types.InAssembly(Modules.WorkItemsFeatures).That().HaveName("CreateWorkItemCommandHandler")
             .GetTypes().Count().ShouldBe(1);
 
+        // Act
         var result = Types.InAssembly(Modules.WorkItemsFeatures)
             .That().HaveName("CreateWorkItemCommandHandler")
             .Should().HaveDependencyOn("WorkItemTracker.Users.PublicApi")
             .GetResult();
 
+        // Assert
         result.IsSuccessful.ShouldBeTrue(Describe(result));
     }
 

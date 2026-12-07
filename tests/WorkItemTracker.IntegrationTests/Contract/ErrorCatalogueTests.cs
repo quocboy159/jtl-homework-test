@@ -34,16 +34,20 @@ public sealed partial class ErrorCatalogueTests
     [Fact]
     public void Catalogue_ListsExactlyTheErrorsInCode()
     {
+        // Act
         var catalogue = ReadCatalogue();
 
+        // Assert
         catalogue.Keys.OrderBy(code => code).ShouldBe(ErrorsInCode.Select(error => error.Code).OrderBy(code => code));
     }
 
     [Fact]
     public void Catalogue_MatchesStatusAndMessageOfEveryError()
     {
+        // Act
         var catalogue = ReadCatalogue();
 
+        // Assert
         foreach (var error in ErrorsInCode)
         {
             var (status, message) = catalogue[error.Code];
@@ -60,11 +64,16 @@ public sealed partial class ErrorCatalogueTests
     public void ErrorsInCode_IncludesEveryErrorField()
     {
         // A new error field that is missing from the list above would escape both tests.
-        var fields = new[] { typeof(UserErrors), typeof(WorkItemErrors) }
+        // Arrange
+        Type[] errorClasses = [typeof(UserErrors), typeof(WorkItemErrors)];
+
+        // Act
+        var fields = errorClasses
             .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static))
             .Where(field => field.FieldType == typeof(Error))
             .Select(field => (Error)field.GetValue(null)!);
 
+        // Assert
         fields.ShouldAllBe(error => ErrorsInCode.Contains(error));
     }
 

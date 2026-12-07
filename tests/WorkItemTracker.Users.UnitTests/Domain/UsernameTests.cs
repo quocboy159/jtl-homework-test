@@ -11,8 +11,10 @@ public sealed class UsernameTests
     [InlineData("\t\n")]
     public void Create_WithNoText_ReturnsUsernameEmpty(string? value)
     {
+        // Act
         var result = Username.Create(value);
 
+        // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(UserErrors.UsernameEmpty);
     }
@@ -23,8 +25,10 @@ public sealed class UsernameTests
     [InlineData("abcdefghijklmnopqrstuvwxyz0123456")]
     public void Create_WithLengthOutsideLimits_ReturnsUsernameLength(string value)
     {
+        // Act
         var result = Username.Create(value);
 
+        // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(UserErrors.UsernameLength);
     }
@@ -34,8 +38,10 @@ public sealed class UsernameTests
     [InlineData("abcdefghijklmnopqrstuvwxyz012345")]
     public void Create_WithLengthAtLimits_Succeeds(string value)
     {
+        // Act
         var result = Username.Create(value);
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.ShouldBe(value);
     }
@@ -50,8 +56,10 @@ public sealed class UsernameTests
     [InlineData("alice１")] // a full-width digit
     public void Create_WithCharacterNotAllowed_ReturnsUsernameCharacters(string value)
     {
+        // Act
         var result = Username.Create(value);
 
+        // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(UserErrors.UsernameCharacters);
     }
@@ -63,24 +71,30 @@ public sealed class UsernameTests
     [InlineData("Alice2026")]
     public void Create_WithAllowedCharacters_Succeeds(string value)
     {
+        // Act
         var result = Username.Create(value);
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
     }
 
     [Fact]
     public void Create_WithSurroundingWhitespace_TrimsWhitespace()
     {
+        // Act
         var result = Username.Create("  Alice  ");
 
+        // Assert
         result.Value.Value.ShouldBe("Alice");
     }
 
     [Fact]
     public void Create_WithMixedCase_KeepsCaseAndNormalizesToLowercase()
     {
+        // Act
         var username = Username.Create("AliceSmith").Value;
 
+        // Assert
         username.Value.ShouldBe("AliceSmith");
         username.NormalizedValue.ShouldBe("alicesmith");
     }
@@ -88,10 +102,15 @@ public sealed class UsernameTests
     [Fact]
     public void Equals_WithSameNameInOtherCase_ReturnsTrue()
     {
+        // Arrange
         var lower = Username.Create("alice").Value;
         var upper = Username.Create("ALICE").Value;
 
-        lower.ShouldBe(upper);
+        // Act
+        var equal = lower.Equals(upper);
+
+        // Assert
+        equal.ShouldBeTrue();
         lower.GetHashCode().ShouldBe(upper.GetHashCode());
     }
 }

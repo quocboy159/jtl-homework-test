@@ -11,12 +11,15 @@ public sealed class GetUserByIdQueryHandlerTests
     [Fact]
     public async Task HandleAsync_WhenUserExists_ReturnsUser()
     {
+        // Arrange
         var user = await SaveUserAsync("alice");
         await using var context = _database.CreateContext();
+        var handler = new GetUserByIdQueryHandler(context);
 
-        var result = await new GetUserByIdQueryHandler(context)
-            .HandleAsync(new GetUserByIdQuery(user.Id), CancellationToken.None);
+        // Act
+        var result = await handler.HandleAsync(new GetUserByIdQuery(user.Id), CancellationToken.None);
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Id.ShouldBe(user.Id.Value);
         result.Value.Username.ShouldBe("alice");
@@ -25,12 +28,15 @@ public sealed class GetUserByIdQueryHandlerTests
     [Fact]
     public async Task HandleAsync_WhenUserDoesNotExist_ReturnsNotFound()
     {
+        // Arrange
         await SaveUserAsync("alice");
         await using var context = _database.CreateContext();
+        var handler = new GetUserByIdQueryHandler(context);
 
-        var result = await new GetUserByIdQueryHandler(context)
-            .HandleAsync(new GetUserByIdQuery(UserId.New()), CancellationToken.None);
+        // Act
+        var result = await handler.HandleAsync(new GetUserByIdQuery(UserId.New()), CancellationToken.None);
 
+        // Assert
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("Users.NotFound");
         result.Error.Type.ShouldBe(ErrorType.NotFound);
