@@ -25,6 +25,7 @@ Call `POST /users`, `GET /users/{id}`, `POST /work-items` and `GET /work-items?a
 - WorkItems asks Users with an in-process call, because the client needs the answer at once ([docs/adr/0001](docs/adr/0001-work-items-ask-users-in-process.md)).
 - The in-memory database ignores unique indexes, so two simultaneous requests could take the same username.
 - Repositories exist only on the write side.
+- About 4 hours, within the time box. With AI writing the code, the time went into the review gates, the specification and the tests, not into extra features: the scope stays at the four endpoints.
 
 ## With more time
 
