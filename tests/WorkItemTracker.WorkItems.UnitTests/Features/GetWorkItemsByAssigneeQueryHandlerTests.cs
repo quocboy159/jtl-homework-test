@@ -30,6 +30,19 @@ public sealed class GetWorkItemsByAssigneeQueryHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_WithSameCreationTime_OrdersByIdentifier()
+    {
+        await SaveAsync("Alice one", Alice, Start);
+        await SaveAsync("Alice two", Alice, Start);
+        await SaveAsync("Alice three", Alice, Start);
+
+        var result = await HandleAsync(Alice);
+
+        var identifiers = result.Value.Select(workItem => workItem.Id).ToList();
+        identifiers.ShouldBe(identifiers.Order().ToList());
+    }
+
+    [Fact]
     public async Task HandleAsync_ForExistingUserWithoutItems_ReturnsEmptyList()
     {
         await SaveAsync("Alice first", Alice, Start);

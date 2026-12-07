@@ -29,18 +29,18 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFac
         var alice = await _client.CreateUserAsync("list.alice");
         var bob = await _client.CreateUserAsync("list.bob");
         var start = _clock.GetUtcNow();
-        await CreateWorkItemAtAsync("Alice later", alice, start.AddMinutes(2));
+        var aliceLater = await CreateWorkItemAtAsync("Alice later", alice, start.AddMinutes(2));
         await CreateWorkItemAtAsync("Bob only", bob, start.AddMinutes(1));
-        await CreateWorkItemAtAsync("Alice earlier", alice, start);
+        var aliceEarlier = await CreateWorkItemAtAsync("Alice earlier", alice, start);
 
         var response = await _client.GetAsync($"/work-items?assigneeId={alice}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var workItems = await response.Content.ReadFromJsonAsync<List<WorkItemBody>>();
         workItems.ShouldNotBeNull();
-        workItems.Select(workItem => workItem.Name).ShouldBe(["Alice earlier", "Alice later"]);
-        workItems.ShouldAllBe(workItem => workItem.AssigneeId == alice);
+        workItems.ShouldBe([aliceEarlier, aliceLater]);
         workItems[0].CreatedAtUtc.ShouldBe(start);
+        workItems[1].CreatedAtUtc.ShouldBe(start.AddMinutes(2));
     }
 
     [Fact]
@@ -92,11 +92,13 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFac
         problem.Errors().Select(error => error.Name).ShouldContain("assigneeId");
     }
 
-    private async Task CreateWorkItemAtAsync(string name, Guid assigneeId, DateTimeOffset createdAtUtc)
+    private async Task<WorkItemBody> CreateWorkItemAtAsync(string name, Guid assigneeId, DateTimeOffset createdAtUtc)
     {
         _clock.AdjustTime(createdAtUtc); // unlike SetUtcNow, this may move the clock backwards
         var response = await _client.PostAsJsonAsync("/work-items", new { name, assigneeId });
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        return (await response.Content.ReadFromJsonAsync<WorkItemBody>())!;
     }
 
     private sealed record WorkItemBody(Guid Id, string Name, Guid AssigneeId, DateTimeOffset CreatedAtUtc);

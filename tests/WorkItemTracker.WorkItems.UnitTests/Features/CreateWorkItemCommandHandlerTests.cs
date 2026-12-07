@@ -28,6 +28,8 @@ public sealed class CreateWorkItemCommandHandlerTests
         await using var context = _database.CreateContext();
         var saved = await context.WorkItems.SingleAsync();
         saved.Id.Value.ShouldBe(result.Value.Id);
+        saved.Name.Value.ShouldBe("Write the report");
+        saved.AssigneeId.Value.ShouldBe(ExistingUser);
         saved.CreatedAtUtc.ShouldBe(Now);
     }
 

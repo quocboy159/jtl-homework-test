@@ -28,6 +28,7 @@ internal sealed class GetWorkItemsByAssigneeQueryHandler(WorkItemsDbContext dbCo
             .AsNoTracking()
             .Where(workItem => workItem.AssigneeId == query.AssigneeId)
             .OrderBy(workItem => workItem.CreatedAtUtc)
+            .ThenBy(workItem => workItem.Id)
             .Select(workItem => new { workItem.Id, workItem.Name, workItem.AssigneeId, workItem.CreatedAtUtc })
             .ToListAsync(cancellationToken);
 

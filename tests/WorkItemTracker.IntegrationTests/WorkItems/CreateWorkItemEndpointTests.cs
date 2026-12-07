@@ -66,6 +66,32 @@ public sealed class CreateWorkItemEndpointTests(WebApplicationFactory<Program> f
     }
 
     [Fact]
+    public async Task CreateWorkItem_WithoutName_Returns400()
+    {
+        var assigneeId = await _client.CreateUserAsync("no.name.owner");
+
+        var response = await _client.PostAsJsonAsync("/work-items", new { assigneeId });
+
+        var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
+        problem.Errors().ShouldContain(("name", "WorkItems.NameEmpty"));
+    }
+
+    [Fact]
+    public async Task CreateWorkItem_WithMalformedAssigneeId_Returns400()
+    {
+        using var content = new StringContent(
+            """{ "name": "Write the report", "assigneeId": "not-a-guid" }""",
+            System.Text.Encoding.UTF8,
+            "application/json");
+
+        var response = await _client.PostAsync("/work-items", content);
+
+        // The JSON reader rejects the value before any rule runs, so the error has a name but no code.
+        var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
+        problem.Errors().Select(error => error.Name).ShouldContain("assigneeId");
+    }
+
+    [Fact]
     public async Task CreateWorkItem_ForUnknownAssignee_Returns404()
     {
         var unknownUser = Guid.NewGuid();

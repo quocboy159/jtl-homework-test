@@ -6,7 +6,7 @@ Status values: Not started, In progress, In review (findings reported, waiting f
 
 ## Latest test run
 
-After step 8: build with warnings as errors is clean; Users unit tests 38 passed, WorkItems unit tests 22 passed, integration tests 24 passed, architecture tests 20 passed (104 in total, 0 failed).
+After the fixes of reviews 2 and 3: build with warnings as errors is clean; Users unit tests 38 passed, WorkItems unit tests 23 passed, integration tests 29 passed, architecture tests 20 passed (110 in total, 0 failed).
 
 ## Steps
 
@@ -18,9 +18,9 @@ After step 8: build with warnings as errors is clean; Users unit tests 38 passed
 | 2 | Users domain and persistence | Done | `ddd`, `dotnet-strongly-typed-ids`, `csharp-xunit` | Users unit tests passed | Review 1 |
 | 3 | Slice `CreateUser` (criteria 1 to 4) | Done | `dotnet-remove-mediatr`, `dotnet-choose-communication-style` | Unit and integration tests passed | Review 1: 4 medium, 3 low, all fixed |
 | 4 | Slice `GetUserById` and `IUsersModuleApi` (criteria 5 and 6) | Done | `dotnet-remove-mediatr` | Unit and integration tests passed | Review 1 (shared with step 3) |
-| 5 | WorkItems domain and persistence | In review | `ddd`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests: 13 passed | Review 2 (with step 6) |
-| 6 | Slice `CreateWorkItem` (criteria 7 to 9) | In review | `dotnet-remove-mediatr`, `csharp-xunit` | WorkItems unit tests 19 passed, integration tests 18 passed | Review 2 (steps 5 and 6): 0 high, 0 medium, 3 low, waiting for the human |
-| 7 | Slice `GetWorkItemsByAssignee` (criteria 10 to 12) | In review | `dotnet-remove-mediatr`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests 22 passed, integration tests 24 passed | Review 3: 0 high, 0 medium, 2 low, waiting for the human |
+| 5 | WorkItems domain and persistence | Done | `ddd`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests: 13 passed | Review 2, all fixed |
+| 6 | Slice `CreateWorkItem` (criteria 7 to 9) | Done | `dotnet-remove-mediatr`, `csharp-xunit` | WorkItems unit tests 19 passed, integration tests 18 passed | Review 2 (steps 5 and 6): 0 high, 0 medium, 3 low, all fixed |
+| 7 | Slice `GetWorkItemsByAssignee` (criteria 10 to 12) | Done | `dotnet-remove-mediatr`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests 22 passed, integration tests 24 passed | Review 3: 0 high, 0 medium, 2 low, all fixed |
 | 8 | Architecture tests (criterion 13) | Done, reviewed in step 9 | `csharp-xunit` | Architecture tests 20 passed | Part of the final review |
 | 9 | Final review and fixes | Not started | `dotnet-clean-code-review` | | |
 | 10 | `.http` file, README, ai-journey (criteria 14 and 15) | Not started | | | |
@@ -45,7 +45,7 @@ After step 8: build with warnings as errors is clean; Users unit tests 38 passed
 | 5 Get existing user returns 200 with the same data | Passing | `GetUser_AfterCreate_ReturnsSameUser` |
 | 6 Unknown user 404, malformed or empty identifier 400 | Passing | `GetUser_Unknown_Returns404`, `GetUser_MalformedId_Returns400`, `GetUser_EmptyId_Returns400` |
 | 7 Create work item returns 201 with body | Passing | `CreateWorkItemCommandHandlerTests` (fixed clock), `CreateWorkItem_ForExistingUser_Returns201` |
-| 8 Invalid name or assignee returns 400 | Passing | `WorkItemNameTests`, `AssigneeIdTests`, `CreateWorkItem_WithInvalidInput_Returns400`, `CreateWorkItem_WithTooLongName_Returns400`, `CreateWorkItem_WithoutAssignee_Returns400` |
+| 8 Invalid name or assignee returns 400 | Passing | `WorkItemNameTests`, `AssigneeIdTests`, `CreateWorkItem_WithInvalidInput_Returns400`, `CreateWorkItem_WithTooLongName_Returns400`, `CreateWorkItem_WithoutAssignee_Returns400`, `CreateWorkItem_WithoutName_Returns400`, `CreateWorkItem_WithMalformedAssigneeId_Returns400` |
 | 9 Unknown assignee returns 404, nothing saved | Passing | `HandleAsync_ForUnknownAssignee_ReturnsNotFoundAndSavesNothing`, `CreateWorkItem_ForUnknownAssignee_Returns404` |
 | 10 List returns only that user's items, oldest first | Passing | `HandleAsync_ReturnsOnlyAssigneesItemsOldestFirst`, `ListWorkItems_ReturnsOnlyAssigneesItemsInOrder` (fake clock, items created out of order) |
 | 11 Existing user with no items returns an empty list | Passing | `HandleAsync_ForExistingUserWithoutItems_ReturnsEmptyList`, `ListWorkItems_ForUserWithoutItems_ReturnsEmptyList` |
@@ -69,22 +69,22 @@ The review ran in a separate, read-only AI session using `docs/reviewer.md`. Res
 
 ## Review 2: WorkItems domain and `CreateWorkItem` (steps 5 and 6)
 
-Read-only AI session, pinned to commit `fd7b078`. Result: 0 high, 0 medium, 3 low. None of the problems from review 1 came back. Waiting for the human's decision.
+Read-only AI session, pinned to commit `fd7b078`. Result: 0 high, 0 medium, 3 low. None of the problems from review 1 came back. The human approved all three fixes.
 
 | # | Severity | Finding | Decision | Status |
 |---|---|---|---|---|
-| 1 | Low | The handler success test reads the saved work item back but does not check its name and assignee, so a wrong column mapping would pass. | Waiting | Open |
-| 2 | Low | No test for a missing `name` or a malformed `assigneeId` in the body. It is unverified whether a malformed identifier in a body is reported under the name `assigneeId` or `serializerErrors`. | Waiting | Open |
-| 3 | Low | No test checks error message text against the catalogue, so a message could drift from the specification unnoticed. | Waiting | Open |
+| 1 | Low | The handler success test reads the saved work item back but does not check its name and assignee, so a wrong column mapping would pass. | Fix | Fixed |
+| 2 | Low | No test for a missing `name` or a malformed `assigneeId` in the body. It is unverified whether a malformed identifier in a body is reported under the name `assigneeId` or `serializerErrors`. | Fix | Fixed. A throwaway probe test showed FastEndpoints reports it under `assigneeId`, without a code, so the specification already held; it now says so. New tests: `CreateWorkItem_WithoutName_Returns400`, `CreateWorkItem_WithMalformedAssigneeId_Returns400`. |
+| 3 | Low | No test checks error message text against the catalogue, so a message could drift from the specification unnoticed. | Fix | Fixed. `ErrorCatalogueTests` reads the catalogue from `docs/specification.md` and compares code, status and message of every error. Changing one message in the specification made it fail, as intended. |
 
 ## Review 3: `GetWorkItemsByAssignee` (step 7)
 
-Read-only AI session, pinned to commit `652d7dc`. Result: 0 high, 0 medium, 2 low. Waiting for the human's decision.
+Read-only AI session, pinned to commit `652d7dc`. Result: 0 high, 0 medium, 2 low. The human approved both fixes.
 
 | # | Severity | Finding | Decision | Status |
 |---|---|---|---|---|
-| 1 | Low | Items with the same creation time have no defined order; the in-memory database hides this, a relational one would not. | Waiting | Open |
-| 2 | Low | The ordering integration test does not compare `id` and every `createdAtUtc` with what was created. | Waiting | Open |
+| 1 | Low | Items with the same creation time have no defined order; the in-memory database hides this, a relational one would not. | Fix | Fixed. The specification now orders ties by `id`; the query adds `ThenBy(Id)`, and `WorkItemId` became comparable. New test: `HandleAsync_WithSameCreationTime_OrdersByIdentifier`. |
+| 2 | Low | The ordering integration test does not compare `id` and every `createdAtUtc` with what was created. | Fix | Fixed |
 
 ## Differences from the plan
 

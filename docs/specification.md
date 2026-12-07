@@ -83,7 +83,7 @@ There is no endpoint to get a single work item, because the brief does not ask f
 Responses:
 | Status | When | Body |
 |---|---|---|
-| 200 OK | The user exists. The list can be empty. Items are ordered by `createdAtUtc`, oldest first. | `[ { "id": "…", "name": "…", "assigneeId": "…", "createdAtUtc": "…" } ]` |
+| 200 OK | The user exists. The list can be empty. Items are ordered by `createdAtUtc`, oldest first. Items created at the same instant are ordered by `id`, so the same request always returns the same order. | `[ { "id": "…", "name": "…", "assigneeId": "…", "createdAtUtc": "…" } ]` |
 | 400 Bad Request | `assigneeId` is missing, malformed or empty. | Problem Details, error name `assigneeId` |
 | 404 Not Found | No user has this identifier. | Problem Details, error code `WorkItems.AssigneeNotFound` |
 
@@ -120,6 +120,7 @@ Business failure (404 or 409):
 ```
 
 - `title` and `type` follow the status code.
+- FastEndpoints also adds `detail`, which repeats the reason of the first error. It is meant for people, like `reason`.
 - `code` is stable and meant for programs. `reason` is meant for people and may change.
 
 ### Error catalogue
@@ -139,7 +140,7 @@ Business failure (404 or 409):
 ### Where each rule is checked
 | Rule | Checked by | Reason |
 |---|---|---|
-| Field present, identifier well formed | FastEndpoints request binding and validator | Rules about the shape of the input belong at the edge. |
+| Field present, identifier well formed | FastEndpoints request binding and validator. A malformed identifier is reported under its field name (for example `assigneeId`) without a `code`, because the JSON reader rejects it before any rule runs. | Rules about the shape of the input belong at the edge. |
 | Username and work item name rules, assignee not empty | Domain value objects (`Username`, `WorkItemName`, `AssigneeId`). The endpoint validator calls the same value objects. | Each rule is written once, in the domain, and the domain is safe even when used without the web layer. |
 | Username unique, assignee exists | Command handler | These rules need data from outside the aggregate. |
 | User exists for a query | Query handler | It needs a lookup. |
