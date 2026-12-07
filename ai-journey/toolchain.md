@@ -49,7 +49,7 @@ The first server to add is one for PostgreSQL, together with the move from the i
 
 ## Local tools
 
-- .NET software development with the .NET 8 runtime. There was no .NET 8 kit, so there is no `global.json` pin.
-- FastEndpoints 8.3.0, the newest version for .NET 8
+- .NET software development kit, targeting `net8.0` with the .NET 8 runtime. There was no .NET 8 kit on this machine, so there is no `global.json` pin.
+- FastEndpoints 8.3.0, the newest version for .NET 8.
 - xunit, Shouldly, `Microsoft.AspNetCore.Mvc.Testing`, `Microsoft.Extensions.TimeProvider.Testing`, NetArchTest.
 - git. The commits follow the order of the steps; the first ones came after step 5, when commit signing was turned off.

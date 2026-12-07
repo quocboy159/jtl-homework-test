@@ -61,20 +61,23 @@ public sealed partial class ErrorCatalogueTests
     }
 
     [Fact]
-    public void ErrorsInCode_IncludesEveryErrorField()
+    public void ErrorsInCode_IncludesEveryErrorMember()
     {
-        // A new error field that is missing from the list above would escape both tests.
+        // A new error field or method that is missing from the list above would escape both tests.
+        // Each member is named after the last part of its code: UsernameTaken returns Users.UsernameTaken.
         // Arrange
         Type[] errorClasses = [typeof(UserErrors), typeof(WorkItemErrors)];
 
         // Act
-        var fields = errorClasses
-            .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static))
-            .Where(field => field.FieldType == typeof(Error))
-            .Select(field => (Error)field.GetValue(null)!);
+        var memberNames = errorClasses
+            .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Static))
+            .Where(member => (member is FieldInfo field && field.FieldType == typeof(Error))
+                || (member is MethodInfo method && method.ReturnType == typeof(Error)))
+            .Select(member => member.Name)
+            .OrderBy(name => name);
 
         // Assert
-        fields.ShouldAllBe(error => ErrorsInCode.Contains(error));
+        memberNames.ShouldBe(ErrorsInCode.Select(error => error.Code.Split('.')[1]).OrderBy(name => name));
     }
 
     private static Dictionary<string, (int Status, string Message)> ReadCatalogue()
