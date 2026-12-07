@@ -2,7 +2,7 @@
 
 The prompts that shaped the work, in order. The human's prompts are quoted exactly as typed, spelling included. For each one: why it was written, and what changed because of it.
 
-All work ran in one Claude Code session; the conversation was summarized once when it grew long. Short replies such as "yes" are listed only where they approved a gate.
+All work ran in one main Claude Code session, with separate sessions for the reviews; the conversation was summarized once when it grew long. Short replies such as "yes" are listed only where they approved a gate.
 
 ## 1. Requirements analysis
 
@@ -164,7 +164,7 @@ yes
 yes, but where is the file track the progress of the implementation?
 ```
 
-**Result:** [docs/progress.md](../docs/progress.md), which `AGENTS.md` now requires every session to update after each step. It holds the step status, test runs, acceptance criteria, commits, every review finding with the human's decision, and every difference from the plan.
+**Result:** [docs/progress.md](../docs/progress.md), which `CLAUDE.md` now requires every session to update after each step. It holds the step status, test runs, acceptance criteria, commits, every review finding with the human's decision, and every difference from the plan.
 
 ## 9. Commits
 
@@ -188,3 +188,25 @@ the output format of reviewer.md ... ending with "Approved" or "Changes requeste
 ```
 
 The human read every report and approved each fix before the AI made it ("yes, please").
+
+## 11. A complete `CLAUDE.md`, so feature prompts stay short
+
+```text
+yes, but for the CLAUDE.MD it should be With CLAUDE.md in place, your specification prompt becomes much shorter. Claude already knows your project structure, file naming, patterns, and conventions. The prompt only needs to describe the business-specific content: entities, endpoints, and business rules. around 100 lines?
+```
+
+**Result:** [CLAUDE.md](../CLAUDE.md) became the whole project guide (about 100 lines): where code goes, the files of a use case, the domain patterns, the endpoint shape, tests, bans, gotchas and the workflow. It ends with what a feature prompt must still supply. `AGENTS.md` now only points to it.
+
+With that file in place, a new feature needs only its business content. For example (not built; it shows the size of a prompt):
+
+```text
+Add "complete a work item" to WorkItems.
+- WorkItem gets IsCompleted (false on creation) and CompletedAtUtc (empty until completed).
+- PATCH /work-items/{id}/complete, no body. 200 with the work item response, now including both fields.
+- Unknown work item: 404, WorkItems.NotFound, "Work item '{id}' was not found."
+- Already completed: 409, WorkItems.AlreadyCompleted, "Work item '{id}' is already completed."
+- Malformed identifier: 400.
+Update the specification and its acceptance criteria first.
+```
+
+Folders, file names, the handler, the error catalogue, registration and tests all follow from `CLAUDE.md`.

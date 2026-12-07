@@ -20,5 +20,5 @@ How AI was directed and checked while building this service. The structure follo
 ## Results
 
 - 15 acceptance criteria: 13 are covered by tests; 14 and 15 (this folder and the README) are checked by a human.
-- More than 110 unit, integration and architecture tests, run with one command and no Docker.
-- One commit per step in the git history.
+- 110 unit, integration and architecture tests, run with one command and no Docker.
+- The git history follows the order of the steps. The first commits came after step 5, because commit signing needed a passphrase the AI could not type; after that, each step or round of review fixes has its own commit.

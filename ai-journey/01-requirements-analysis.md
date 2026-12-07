@@ -10,7 +10,7 @@
 ---
 # Requirements Analysis: Modular Monolith Take-Home (User and WorkItem)
 
-**Source:** [instructions.md](instructions.md) only. Labels used below:
+**Source:** [instructions.md](../instructions.md) only. Labels used below:
 - **[E]** is stated in the brief.
 - **[I]** is an inference. Each one comes with its reasoning.
 - **[Q]** is an open question. Section 7 explains each one.

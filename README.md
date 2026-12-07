@@ -12,28 +12,22 @@ dotnet test WorkItemTracker.sln                       # unit, integration and ar
 dotnet run --project src/Host/WorkItemTracker.Host    # http://localhost:5223, Swagger at /swagger
 ```
 
-Call the four endpoints with [requests/WorkItemTracker.http](requests/WorkItemTracker.http) (happy path first, then the error cases) or through Swagger:
-`POST /users`, `GET /users/{id}`, `POST /work-items`, `GET /work-items?assigneeId={id}`. Every error is a Problem Details response with a stable code such as `Users.UsernameTaken`.
+Call `POST /users`, `GET /users/{id}`, `POST /work-items` and `GET /work-items?assigneeId={id}` through Swagger or [requests/WorkItemTracker.http](requests/WorkItemTracker.http). Errors are Problem Details with a stable code such as `Users.UsernameTaken`.
 
 ## Key decisions
 
-**Module boundaries.** Each module has its own Domain, Infrastructure (its own database context) and Features projects. Features holds one folder per use case: endpoint, validator, command or query, handler. WorkItems may reference only `Users.PublicApi`, a single interface `IUsersModuleApi` that uses plain types. Its implementation is `internal`. WorkItems keeps its own `AssigneeId` instead of borrowing the Users `UserId`. Architecture tests enforce these rules from the compiled assemblies.
+**Module boundaries.** Each module has Domain, Infrastructure (its own database context) and Features projects; Features holds one folder per use case. WorkItems may reference only `Users.PublicApi`, one interface with plain types and an `internal` implementation. Architecture tests enforce this.
 
-**Commands and queries.** An endpoint binds the request, and a FastEndpoints validator rejects bad input using the same domain value objects, so each rule exists once. The endpoint then calls one handler through our own small `ICommandHandler` or `IQueryHandler` interface; there is no mediator library. A command handler builds the aggregate through its factory method and saves it through a repository. A query handler reads without change tracking and projects straight into the response. Handlers return `Result<T>`, and one helper turns a failure into 400, 404 or 409.
-
-**Rules.** Usernames are 3 to 32 characters (the letters a to z, digits, `.`, `_` and `-`) and unique without regard to letter case. A work item name is 1 to 200 characters. The assignee must exist (404 otherwise), and listing for an unknown user is 404, not an empty list.
+**Commands and queries.** A validator rejects bad input using the domain value objects, so each rule exists once. The endpoint calls one handler through our own `ICommandHandler` or `IQueryHandler`; there is no mediator. Command handlers build aggregates through factory methods and save through a repository. Query handlers read without change tracking, select only the needed columns and map them to the response. Handlers return `Result<T>`; one helper maps failures to 400, 404 or 409.
 
 ## Trade-offs
 
-- WorkItems asks Users with an in-process call, not through events, because the client needs the answer at once. [docs/adr/0001](docs/adr/0001-work-items-ask-users-in-process.md) records the reasons and when to revisit.
-- The in-memory database ignores unique indexes, so two simultaneous requests could both take the same username. A relational database would enforce the unique index that is already configured.
-- Repositories exist only on the write side, with only the methods the commands need.
+- WorkItems asks Users with an in-process call, because the client needs the answer at once ([docs/adr/0001](docs/adr/0001-work-items-ask-users-in-process.md)).
+- The in-memory database ignores unique indexes, so two simultaneous requests could take the same username.
+- Repositories exist only on the write side.
 
 ## With more time
 
-A relational database with migrations and Testcontainers. An outbox with integration events once Users can be renamed or deleted. A handler pipeline for logging and tracing. Paging for the list.
+A relational database with migrations and Testcontainers, an outbox with integration events, a handler pipeline for logging, and paging.
 
-## More
-
-- [docs/](docs/): plan, architecture, specification, reviewer instructions, and [progress.md](docs/progress.md), which shows every step, review and deviation.
-- [ai-journey/](ai-journey/): how AI was used and checked.
+See [docs/](docs/) for the specification and [docs/progress.md](docs/progress.md), and [ai-journey/](ai-journey/) for how AI was used.

@@ -6,7 +6,7 @@ Status values: Not started, In progress, In review (findings reported, waiting f
 
 ## Latest test run
 
-After the fixes of reviews 2 and 3: build with warnings as errors is clean; Users unit tests 38 passed, WorkItems unit tests 23 passed, integration tests 29 passed, architecture tests 20 passed (110 in total, 0 failed).
+After the fixes of reviews 4 and 5: build with warnings as errors is clean; Users unit tests 38 passed, WorkItems unit tests 23 passed, integration tests 29 passed, architecture tests 20 passed (110 in total, 0 failed).
 
 ## Steps
 
@@ -23,16 +23,26 @@ After the fixes of reviews 2 and 3: build with warnings as errors is clean; User
 | 7 | Slice `GetWorkItemsByAssignee` (criteria 10 to 12) | Done | `dotnet-remove-mediatr`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests 22 passed, integration tests 24 passed | Review 3: 0 high, 0 medium, 2 low, all fixed |
 | 8 | Architecture tests (criterion 13) | Done, reviewed in step 9 | `csharp-xunit` | Architecture tests 20 passed | Part of the final review |
 | 9 | Final review and fixes | Done | `dotnet-clean-code-review` | 110 passed | Review 4: 0 high, 0 medium, 9 low; 8 fixed, 1 kept |
-| 10 | `.http` file, README, ai-journey (criteria 14 and 15) | In review (drafts written, the human reads them) | none | Service run by hand: all four endpoints and the main errors give the specified status codes | Review 5 (section 9 of `docs/reviewer.md`) running |
+| 10 | `.http` file, README, ai-journey (criteria 14 and 15) | Done; the human reads the final wording before submitting | none | Service run by hand: all four endpoints and the main errors give the specified status codes | Review 5: 0 high, 3 medium, 10 low, all fixed |
 
 ## Commits
 
-| Commit | Steps |
+The first commits came after step 5 (see "Differences from the plan"); after that, each step or each round of review fixes has its own commit.
+
+| Commit | Content |
 |---|---|
 | `854dcbf` | Phase 1 and 2: plan, architecture, specification, reviewer instructions |
 | `01afacb` | Step 1 and `AGENTS.md` |
 | `96c825b` | Steps 2 to 4, with the fixes from review 1 |
 | `1de71e9` | Step 5 |
+| `fd7b078` | Step 6 |
+| `652d7dc` | Step 7 |
+| `afb7a5f` | Step 8 |
+| `82952f7` | Fixes from reviews 2 and 3 |
+| `b0b11a3` | Step 10 drafts: README, `.http` file, ai-journey; review 4 recorded |
+| `462a7a3` | Fixes from review 4 |
+| `e275987` | Toolchain: the first Model Context Protocol server to add |
+| `d94b6d8` | Fixes from review 5 and the complete `CLAUDE.md` |
 
 ## Acceptance criteria
 
@@ -51,7 +61,8 @@ After the fixes of reviews 2 and 3: build with warnings as errors is clean; User
 | 11 Existing user with no items returns an empty list | Passing | `HandleAsync_ForExistingUserWithoutItems_ReturnsEmptyList`, `ListWorkItems_ForUserWithoutItems_ReturnsEmptyList` |
 | 12 Unknown user 404, missing or malformed identifier 400 | Passing | `ListWorkItems_ForUnknownUser_Returns404`, `ListWorkItems_WithoutAssigneeId_Returns400`, `ListWorkItems_WithEmptyAssigneeId_Returns400`, `ListWorkItems_WithMalformedAssigneeId_Returns400` |
 | 13 Module and domain dependency rules | Passing | `ProjectReferenceTests` (the allowed references table, read from the compiled assemblies), `ModuleBoundaryTests`, `LayerTests` |
-| 14 and 15 README and ai-journey | Not started | |
+| 14 README content | Met; checked by review 5 | Human check, `docs/reviewer.md` section 9 |
+| 15 ai-journey content | Met; checked by review 5 | Human check, `docs/reviewer.md` section 9 |
 
 ## Review 1: Users module (steps 2 to 4)
 
@@ -92,21 +103,41 @@ Read-only AI session, pinned to commit `82952f7`, using the `dotnet-clean-code-r
 
 | # | Source | Finding | Decision | Status |
 |---|---|---|---|---|
-| 4.1 | Clean code, rule 7 | `User` and `WorkItem` derive from `AggregateRoot`, which derives from `Entity`: three levels, and `AggregateRoot` adds no members. Keep, with the reason in the code comment | Kept |
-| 4.2 | Clean code, rule 8 | The same mapping from a failed `Result` to a validation failure is written in three validators. Fix | Fixed: one extension, `ValidationContextExtensions.AddFailureIfAny`, in `SharedKernel.Endpoints` |
-| 4.3 | Clean code, rule 8 | `Result.Success()`, `Result.Failure(...)` and their generic forms have no callers; handlers use the implicit conversions. Fix | Fixed: removed; `Result` is now abstract |
-| 4.4 | Clean code, G2 | `Directory.Build.props` says unused usings fail the build, but `.editorconfig` sets no severity for them, so nothing fails. The reviewer proved it with a scratch copy. Fix | Fixed: `.editorconfig` sets the rule to warning. A planted unused using failed the build, as intended, and was removed. |
-| 4.5 | Reviewer, section 1 | The specification says FastEndpoints always adds `detail`; it does so only when there is exactly one error. Fix | Fixed in the specification |
-| 4.6 | Reviewer, section 7 | The specification says each test class gets a "uniquely named" database; isolation comes from one database root per test host. Fix | Fixed in the specification |
-| 4.7 | Reviewer, section 2 | `docs/architecture.md` shows the contract with `= default` on the cancellation token; the code has none. Fix | Fixed in the architecture document |
+| 4.1 | Clean code, rule 7 | `User` and `WorkItem` derive from `AggregateRoot`, which derives from `Entity`: three levels, and `AggregateRoot` adds no members. | Keep, with the reason in the code comment | Kept |
+| 4.2 | Clean code, rule 8 | The same mapping from a failed `Result` to a validation failure is written in three validators. | Fix | Fixed: one extension, `ValidationContextExtensions.AddFailureIfAny`, in `SharedKernel.Endpoints` |
+| 4.3 | Clean code, rule 8 | `Result.Success()`, `Result.Failure(...)` and their generic forms have no callers; handlers use the implicit conversions. | Fix | Fixed: removed; `Result` is now abstract |
+| 4.4 | Clean code, G2 | `Directory.Build.props` says unused usings fail the build, but `.editorconfig` sets no severity for them, so nothing fails. The reviewer proved it with a scratch copy. | Fix | Fixed: `.editorconfig` sets the rule to warning. A planted unused using failed the build, as intended, and was removed. |
+| 4.5 | Reviewer, section 1 | The specification says FastEndpoints always adds `detail`; it does so only when there is exactly one error. | Fix | Fixed in the specification |
+| 4.6 | Reviewer, section 7 | The specification says each test class gets a "uniquely named" database; isolation comes from one database root per test host. | Fix | Fixed in the specification |
+| 4.7 | Reviewer, section 2 | `docs/architecture.md` shows the contract with `= default` on the cancellation token; the code has none. | Fix | Fixed in the architecture document |
 | 4.8 | Reviewer, section 8 | `requests/WorkItemTracker.http` was not committed yet (it was being written in parallel). | Fixed by the step 10 commit | Fixed |
-| 4.9 | Reviewer, section 7 | One unit test name has no scenario part. Fix | Fixed: renamed to `HandleAsync_WithItemsForSeveralUsers_ReturnsOnlyAssigneesItemsOldestFirst` |
+| 4.9 | Reviewer, section 7 | One unit test name has no scenario part. | Fix | Fixed: renamed to `HandleAsync_WithItemsForSeveralUsers_ReturnsOnlyAssigneesItemsOldestFirst` |
+
+## Review 5: README, `.http` file and ai-journey (step 10)
+
+Read-only AI session over the step 10 documents and `docs/progress.md`. Result: 0 high, 3 medium, 10 low. The reviewer also asked whether "AI" counts as an abbreviation; the human kept it as the one exception, because the brief uses it. The human approved all fixes.
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 5.1 | Medium | `ai-journey/README.md` said "more than 110" tests; there are exactly 110. | Fixed |
+| 5.2 | Medium | Two files said "one commit per step"; the first commits came after step 5. | Fixed: both say the commits follow the order of the steps, and why the first ones came late |
+| 5.3 | Medium | The commits table here listed 4 of the 11 commits. | Fixed: all commits listed |
+| 5.4 | Low | `judgment.md` and this file still said the validator names `FluentValidation.ValidationContext` in full, which fix 4.2 removed. | Fixed: both say the shared extension avoids the clash |
+| 5.5 | Low | `judgment.md` said "most" review findings were weak tests; it was about a third. | Fixed |
+| 5.6 | Low | `toolchain.md` said "two small" fake classes; there is one. | Fixed |
+| 5.7 | Low | `judgment.md` row 12 used the abbreviation "JSON" in prose. | Fixed: spelled out |
+| 5.8 | Low | Three entries here were out of date (step 10 status, criteria 14 and 15). | Fixed |
+| 5.9 | Low | The review 4 table had decisions in the wrong column after a scripted edit. | Fixed: rows rebuilt |
+| 5.10 | Low | `prompts.md` said all work ran in one session, but the reviews ran in separate sessions. | Fixed: "one main session, with separate sessions for the reviews" |
+| 5.11 | Low | The README said query handlers "project straight into the response", which is unclear. | Fixed: "select only the needed columns and map them to the response" |
+| 5.12 | Low | The README was about 460 words, a full page against the brief's half page. | Fixed: about 300 words |
+| 5.13 | Low | A link in `01-requirements-analysis.md` pointed to a missing file. | Fixed: only the link target changed; the analysis text stays word for word |
 
 ## Human verification run (step 10)
 
 The service was started with `dotnet run` and called by hand. `POST /users` gave 201 with `Location`; `GET /users/{id}` 200; two `POST /work-items` 201; `GET /work-items?assigneeId=` 200; a duplicate username 409; a malformed identifier 400; an unknown assignee 404; a missing assignee 400; Swagger listed all routes.
 
-The first attempt reported 400 for both GET requests. The cause was the AI's own test script, not the service: it sent `Content-Type: application/json` with an empty body on GET, which FastEndpoints tries to read as a JSON body. A GET without that header returns 200. The `.http` file sends no content type on GET.
+The first attempt reported 400 for both GET requests. The cause was the AI's own test script, not the service: it sent `Content-Type: application/json` with an empty body on GET, which FastEndpoints then tries to read as a JavaScript Object Notation body. A GET without that header returns 200. The `.http` file sends no content type on GET.
 
 ## Differences from the plan
 
@@ -114,10 +145,11 @@ The first attempt reported 400 for both GET requests. The cause was the AI's own
 |---|---|---|
 | Step 1 | The first commits were made after step 5, not after each step. | Commits were signed with a key that needs a passphrase, which the AI session could not enter. The human turned signing off, and the work so far was committed in four commits that follow the order of the steps. |
 | Steps 3 and 4 | The two slices were built and reviewed together. | `CreateUser` returns a `Location` header that points to the `GetUserById` route, so slice 3 does not compile without slice 4. |
+| Step 3 | Endpoints use an alias for their handler type. | FastEndpoints has its own `ICommandHandler` for its command bus, and the names clashed. |
 | Step 4 | Queries take strongly typed identifiers (`GetUserByIdQuery(UserId)`); the specification was updated first. | Advice from the `dotnet-strongly-typed-ids` skill: type safety belongs in handler parameters. |
+| Step 4 | `GetUserById` has a validator that rejects the empty identifier. | The specification requires 400 for an empty identifier; binding only rejects malformed ones. |
+| Step 6 | The first validator had to name `FluentValidation.ValidationContext` in full. | FastEndpoints also has a type called `ValidationContext`. Since fix 4.2 the shared `ValidationContextExtensions` avoids the clash, and no validator names the type. |
+| Step 7 | The list test replaces the service clock with a fake clock and creates work items out of order. | It proves the order comes from the creation time, not from the order of the requests. The first attempt used `SetUtcNow`, which refuses to move a clock backwards; `AdjustTime` does. |
 | Step 8 | Architecture tests check the compiled assembly references as well as type dependencies, and one guard test proves the dependency check can see a dependency at all. | NetArchTest passes a rule whose filter matches no type, so a rule could pass without checking anything. |
 | Step 10 | No database in Docker and no PostgreSQL Model Context Protocol server. | The human asked whether PostgreSQL in Docker would let a Model Context Protocol server be used in the code. It would not: such a server serves the AI, not the service. Switching would add one to one and a half hours and containers, which the brief lists as not needed. The human chose to record it in `ai-journey/toolchain.md` as the first server to add. |
-| Step 7 | The list test replaces the service clock with a fake clock and creates work items out of order. | It proves the order comes from the creation time, not from the order of the requests. The first attempt used `SetUtcNow`, which refuses to move a clock backwards; `AdjustTime` does. |
-| Step 6 | `CreateWorkItemRequestValidator` names `FluentValidation.ValidationContext` in full. | FastEndpoints also has a type called `ValidationContext`. |
-| Step 3 | Endpoints use an alias for their handler type. | FastEndpoints has its own `ICommandHandler` for its command bus, and the names clashed. |
-| Step 4 | `GetUserById` has a validator that rejects the empty identifier. | The specification requires 400 for an empty identifier; binding only rejects malformed ones. |
+| Step 10 | `CLAUDE.md` holds the whole project guide (about 100 lines) and `AGENTS.md` only points to it. | The human wanted `CLAUDE.md` to carry the structure, file naming, patterns and conventions, so a feature prompt only has to describe the business content. The `dotnet-agents-md-setup` skill puts the facts in `AGENTS.md`; Claude Code is the only agent used here, so one file avoids keeping two in step. |
