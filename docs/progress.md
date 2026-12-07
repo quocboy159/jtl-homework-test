@@ -42,12 +42,12 @@ The first commits came after step 5 (see "Differences from the plan"); after tha
 | `b0b11a3` | Step 10 drafts: README, `.http` file, ai-journey; review 4 recorded |
 | `462a7a3` | Fixes from review 4 |
 | `e275987` | Toolchain: the first Model Context Protocol server to add |
-| `d94b6d8` | Fixes from review 5 and the complete `CLAUDE.md` |
-| `12027c4` | Records commit `d94b6d8` in this file |
-| `05b8208` | `CLAUDE.md`, reviewer instructions and ai-journey notes |
-| `7b23e80` | Removes `prompt-steps.md`, which repeated [ai-journey/prompts.md](../ai-journey/prompts.md) |
-| `8453e91` | README: the time spent |
-| The commit after `8453e91` | Brings this table up to date after a final technical lead review |
+| `fdf2887` | Fixes from review 5 and the complete `CLAUDE.md` |
+| `dc800dc` | `CLAUDE.md`, reviewer instructions and ai-journey notes; removes `prompt-steps.md`, which repeated [ai-journey/prompts.md](../ai-journey/prompts.md) |
+| `9dcf6d8` | README: the time spent |
+| `9b0aeb1` | Brings this table up to date after a final technical lead review |
+| `6675773` | Unit tests follow the arrange-act-assert pattern |
+| The commit after `6675773` | Folds two housekeeping commits into their neighbours and updates this table |
 
 ## Acceptance criteria
 
