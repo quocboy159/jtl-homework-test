@@ -1,0 +1,103 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using WorkItemTracker.IntegrationTests.Infrastructure;
+
+namespace WorkItemTracker.IntegrationTests.WorkItems;
+
+/// <summary>
+/// Replaces the clock of the running service, so the test decides the creation times and can prove
+/// the order comes from the creation time and not from the order of the requests.
+/// </summary>
+public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.Zero));
+    private readonly HttpClient _client;
+
+    public ListWorkItemsEndpointTests(WebApplicationFactory<Program> factory) =>
+        _client = factory
+            .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+                services.AddSingleton<TimeProvider>(_clock)))
+            .CreateClient();
+
+    [Fact]
+    public async Task ListWorkItems_ReturnsOnlyAssigneesItemsInOrder()
+    {
+        var alice = await _client.CreateUserAsync("list.alice");
+        var bob = await _client.CreateUserAsync("list.bob");
+        var start = _clock.GetUtcNow();
+        await CreateWorkItemAtAsync("Alice later", alice, start.AddMinutes(2));
+        await CreateWorkItemAtAsync("Bob only", bob, start.AddMinutes(1));
+        await CreateWorkItemAtAsync("Alice earlier", alice, start);
+
+        var response = await _client.GetAsync($"/work-items?assigneeId={alice}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var workItems = await response.Content.ReadFromJsonAsync<List<WorkItemBody>>();
+        workItems.ShouldNotBeNull();
+        workItems.Select(workItem => workItem.Name).ShouldBe(["Alice earlier", "Alice later"]);
+        workItems.ShouldAllBe(workItem => workItem.AssigneeId == alice);
+        workItems[0].CreatedAtUtc.ShouldBe(start);
+    }
+
+    [Fact]
+    public async Task ListWorkItems_ForUserWithoutItems_ReturnsEmptyList()
+    {
+        var userWithoutWork = await _client.CreateUserAsync("list.idle");
+
+        var response = await _client.GetAsync($"/work-items?assigneeId={userWithoutWork}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var workItems = await response.Content.ReadFromJsonAsync<List<WorkItemBody>>();
+        workItems.ShouldNotBeNull();
+        workItems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ListWorkItems_ForUnknownUser_Returns404()
+    {
+        var response = await _client.GetAsync($"/work-items?assigneeId={Guid.NewGuid()}");
+
+        var problem = await response.ShouldBeProblemAsync(HttpStatusCode.NotFound);
+        problem.Errors().ShouldContain(("generalErrors", "WorkItems.AssigneeNotFound"));
+    }
+
+    [Fact]
+    public async Task ListWorkItems_WithoutAssigneeId_Returns400()
+    {
+        var response = await _client.GetAsync("/work-items");
+
+        var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
+        problem.Errors().ShouldContain(("assigneeId", "WorkItems.AssigneeEmpty"));
+    }
+
+    [Fact]
+    public async Task ListWorkItems_WithEmptyAssigneeId_Returns400()
+    {
+        var response = await _client.GetAsync($"/work-items?assigneeId={Guid.Empty}");
+
+        var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
+        problem.Errors().ShouldContain(("assigneeId", "WorkItems.AssigneeEmpty"));
+    }
+
+    [Fact]
+    public async Task ListWorkItems_WithMalformedAssigneeId_Returns400()
+    {
+        var response = await _client.GetAsync("/work-items?assigneeId=not-a-guid");
+
+        var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest);
+        problem.Errors().Select(error => error.Name).ShouldContain("assigneeId");
+    }
+
+    private async Task CreateWorkItemAtAsync(string name, Guid assigneeId, DateTimeOffset createdAtUtc)
+    {
+        _clock.AdjustTime(createdAtUtc); // unlike SetUtcNow, this may move the clock backwards
+        var response = await _client.PostAsJsonAsync("/work-items", new { name, assigneeId });
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    private sealed record WorkItemBody(Guid Id, string Name, Guid AssigneeId, DateTimeOffset CreatedAtUtc);
+}

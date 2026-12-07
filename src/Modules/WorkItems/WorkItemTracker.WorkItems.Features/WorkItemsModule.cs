@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WorkItemTracker.SharedKernel.Messaging;
 using WorkItemTracker.WorkItems.Features.CreateWorkItem;
+using WorkItemTracker.WorkItems.Features.GetWorkItemsByAssignee;
 using WorkItemTracker.WorkItems.Features.Shared;
 using WorkItemTracker.WorkItems.Infrastructure;
 
@@ -19,6 +20,9 @@ public static class WorkItemsModule
         services.TryAddSingleton(TimeProvider.System);
 
         services.AddScoped<ICommandHandler<CreateWorkItemCommand, WorkItemResponse>, CreateWorkItemCommandHandler>();
+        services.AddScoped<
+            IQueryHandler<GetWorkItemsByAssigneeQuery, IReadOnlyList<WorkItemResponse>>,
+            GetWorkItemsByAssigneeQueryHandler>();
 
         return services;
     }
