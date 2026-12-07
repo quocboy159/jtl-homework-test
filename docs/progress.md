@@ -23,7 +23,7 @@ After the fixes of reviews 2 and 3: build with warnings as errors is clean; User
 | 7 | Slice `GetWorkItemsByAssignee` (criteria 10 to 12) | Done | `dotnet-remove-mediatr`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests 22 passed, integration tests 24 passed | Review 3: 0 high, 0 medium, 2 low, all fixed |
 | 8 | Architecture tests (criterion 13) | Done, reviewed in step 9 | `csharp-xunit` | Architecture tests 20 passed | Part of the final review |
 | 9 | Final review and fixes | Done | `dotnet-clean-code-review` | 110 passed | Review 4: 0 high, 0 medium, 9 low; 8 fixed, 1 kept |
-| 10 | `.http` file, README, ai-journey (criteria 14 and 15) | In review (drafts written, the human reads them) | none | Service run by hand: all four endpoints and the main errors give the specified status codes | Section 9 of `docs/reviewer.md` still to run |
+| 10 | `.http` file, README, ai-journey (criteria 14 and 15) | In review (drafts written, the human reads them) | none | Service run by hand: all four endpoints and the main errors give the specified status codes | Review 5 (section 9 of `docs/reviewer.md`) running |
 
 ## Commits
 
@@ -116,6 +116,7 @@ The first attempt reported 400 for both GET requests. The cause was the AI's own
 | Steps 3 and 4 | The two slices were built and reviewed together. | `CreateUser` returns a `Location` header that points to the `GetUserById` route, so slice 3 does not compile without slice 4. |
 | Step 4 | Queries take strongly typed identifiers (`GetUserByIdQuery(UserId)`); the specification was updated first. | Advice from the `dotnet-strongly-typed-ids` skill: type safety belongs in handler parameters. |
 | Step 8 | Architecture tests check the compiled assembly references as well as type dependencies, and one guard test proves the dependency check can see a dependency at all. | NetArchTest passes a rule whose filter matches no type, so a rule could pass without checking anything. |
+| Step 10 | No database in Docker and no PostgreSQL Model Context Protocol server. | The human asked whether PostgreSQL in Docker would let a Model Context Protocol server be used in the code. It would not: such a server serves the AI, not the service. Switching would add one to one and a half hours and containers, which the brief lists as not needed. The human chose to record it in `ai-journey/toolchain.md` as the first server to add. |
 | Step 7 | The list test replaces the service clock with a fake clock and creates work items out of order. | It proves the order comes from the creation time, not from the order of the requests. The first attempt used `SetUtcNow`, which refuses to move a clock backwards; `AdjustTime` does. |
 | Step 6 | `CreateWorkItemRequestValidator` names `FluentValidation.ValidationContext` in full. | FastEndpoints also has a type called `ValidationContext`. |
 | Step 3 | Endpoints use an alias for their handler type. | FastEndpoints has its own `ICommandHandler` for its command bus, and the names clashed. |

@@ -45,6 +45,8 @@ Not used, and why (plan section 6): `aspnetcore-11` and `efcore-11` need .NET 11
 
 None were used for this task. The session had servers for artifacts, documents, MongoDB and Postman, and a Docker server that failed to connect. The service needs no external system, so the work used only the local tools: the .NET software development kit, git and the shell.
 
+The first server to add is one for PostgreSQL, together with the move from the in-memory database to PostgreSQL in Docker (listed under "With more time" in the README). It would not be used by the service, which would talk to PostgreSQL through Entity Framework Core. It would let the AI check its own work against the real database: confirm that the migrations create the unique index on the lowercase username, read the schema the value converters produce, and look at the rows a failing test leaves behind. Today those checks rest on tests and on reading the configuration.
+
 ## Local tools
 
 - .NET software development kits 9 and 10, targeting `net8.0`, with the .NET 8 runtime. There was no .NET 8 kit, so there is no `global.json` pin.
