@@ -43,6 +43,11 @@ The first commits came after step 5 (see "Differences from the plan"); after tha
 | `462a7a3` | Fixes from review 4 |
 | `e275987` | Toolchain: the first Model Context Protocol server to add |
 | `d94b6d8` | Fixes from review 5 and the complete `CLAUDE.md` |
+| `12027c4` | Records commit `d94b6d8` in this file |
+| `05b8208` | `CLAUDE.md`, reviewer instructions and ai-journey notes |
+| `7b23e80` | Removes `prompt-steps.md`, which repeated [ai-journey/prompts.md](../ai-journey/prompts.md) |
+| `8453e91` | README: the time spent |
+| The commit after `8453e91` | Brings this table up to date after a final technical lead review |
 
 ## Acceptance criteria
 
