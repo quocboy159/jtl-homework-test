@@ -5,7 +5,7 @@ command and query handlers, and domain-driven design. `docs/` is the source of t
 A feature prompt only has to give the business content (see the last section); everything else is here.
 
 ## Stack
-- .NET 8 (`net8.0`, C# 12), built with the .NET 9 or 10 software development kit. FastEndpoints 8.3.0 (9.x needs net10) and FastEndpoints.Swagger.
+- .NET 8 (`net8.0`, C# 12), built with the .NET 8 software development kit or later (continuous integration and the Docker image use 8.0). FastEndpoints 8.3.0 (9.x needs net10) and FastEndpoints.Swagger.
 - Entity Framework Core 8 InMemory, one DbContext per module. Own `Result<T>` and `Error` in `src/Shared/WorkItemTracker.SharedKernel/Results/`.
 - Tests: xunit, Shouldly, Microsoft.AspNetCore.Mvc.Testing, Microsoft.Extensions.TimeProvider.Testing, NetArchTest.Rules.
 - Package versions only in `Directory.Packages.props`; shared settings in `Directory.Build.props` (warnings are errors, unused usings fail the build).
