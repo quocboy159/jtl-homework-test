@@ -6,7 +6,7 @@ Status values: Not started, In progress, In review (findings reported, waiting f
 
 ## Latest test run
 
-After step 7: build with warnings as errors is clean; Users unit tests 38 passed, WorkItems unit tests 22 passed, integration tests 24 passed (84 in total, 0 failed).
+After step 8: build with warnings as errors is clean; Users unit tests 38 passed, WorkItems unit tests 22 passed, integration tests 24 passed, architecture tests 20 passed (104 in total, 0 failed).
 
 ## Steps
 
@@ -20,8 +20,8 @@ After step 7: build with warnings as errors is clean; Users unit tests 38 passed
 | 4 | Slice `GetUserById` and `IUsersModuleApi` (criteria 5 and 6) | Done | `dotnet-remove-mediatr` | Unit and integration tests passed | Review 1 (shared with step 3) |
 | 5 | WorkItems domain and persistence | In review | `ddd`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests: 13 passed | Review 2 (with step 6) |
 | 6 | Slice `CreateWorkItem` (criteria 7 to 9) | In review | `dotnet-remove-mediatr`, `csharp-xunit` | WorkItems unit tests 19 passed, integration tests 18 passed | Review 2 (steps 5 and 6): 0 high, 0 medium, 3 low, waiting for the human |
-| 7 | Slice `GetWorkItemsByAssignee` (criteria 10 to 12) | In review | `dotnet-remove-mediatr`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests 22 passed, integration tests 24 passed | Review 3 running |
-| 8 | Architecture tests (criterion 13) | Not started | | | |
+| 7 | Slice `GetWorkItemsByAssignee` (criteria 10 to 12) | In review | `dotnet-remove-mediatr`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests 22 passed, integration tests 24 passed | Review 3: 0 high, 0 medium, 2 low, waiting for the human |
+| 8 | Architecture tests (criterion 13) | Done, reviewed in step 9 | `csharp-xunit` | Architecture tests 20 passed | Part of the final review |
 | 9 | Final review and fixes | Not started | `dotnet-clean-code-review` | | |
 | 10 | `.http` file, README, ai-journey (criteria 14 and 15) | Not started | | | |
 
@@ -50,7 +50,7 @@ After step 7: build with warnings as errors is clean; Users unit tests 38 passed
 | 10 List returns only that user's items, oldest first | Passing | `HandleAsync_ReturnsOnlyAssigneesItemsOldestFirst`, `ListWorkItems_ReturnsOnlyAssigneesItemsInOrder` (fake clock, items created out of order) |
 | 11 Existing user with no items returns an empty list | Passing | `HandleAsync_ForExistingUserWithoutItems_ReturnsEmptyList`, `ListWorkItems_ForUserWithoutItems_ReturnsEmptyList` |
 | 12 Unknown user 404, missing or malformed identifier 400 | Passing | `ListWorkItems_ForUnknownUser_Returns404`, `ListWorkItems_WithoutAssigneeId_Returns400`, `ListWorkItems_WithEmptyAssigneeId_Returns400`, `ListWorkItems_WithMalformedAssigneeId_Returns400` |
-| 13 Module and domain dependency rules | Not started | |
+| 13 Module and domain dependency rules | Passing | `ProjectReferenceTests` (the allowed references table, read from the compiled assemblies), `ModuleBoundaryTests`, `LayerTests` |
 | 14 and 15 README and ai-journey | Not started | |
 
 ## Review 1: Users module (steps 2 to 4)
@@ -77,6 +77,15 @@ Read-only AI session, pinned to commit `fd7b078`. Result: 0 high, 0 medium, 3 lo
 | 2 | Low | No test for a missing `name` or a malformed `assigneeId` in the body. It is unverified whether a malformed identifier in a body is reported under the name `assigneeId` or `serializerErrors`. | Waiting | Open |
 | 3 | Low | No test checks error message text against the catalogue, so a message could drift from the specification unnoticed. | Waiting | Open |
 
+## Review 3: `GetWorkItemsByAssignee` (step 7)
+
+Read-only AI session, pinned to commit `652d7dc`. Result: 0 high, 0 medium, 2 low. Waiting for the human's decision.
+
+| # | Severity | Finding | Decision | Status |
+|---|---|---|---|---|
+| 1 | Low | Items with the same creation time have no defined order; the in-memory database hides this, a relational one would not. | Waiting | Open |
+| 2 | Low | The ordering integration test does not compare `id` and every `createdAtUtc` with what was created. | Waiting | Open |
+
 ## Differences from the plan
 
 | When | Difference | Reason |
@@ -84,6 +93,7 @@ Read-only AI session, pinned to commit `fd7b078`. Result: 0 high, 0 medium, 3 lo
 | Step 1 | The first commits were made after step 5, not after each step. | Commits were signed with a key that needs a passphrase, which the AI session could not enter. The human turned signing off, and the work so far was committed in four commits that follow the order of the steps. |
 | Steps 3 and 4 | The two slices were built and reviewed together. | `CreateUser` returns a `Location` header that points to the `GetUserById` route, so slice 3 does not compile without slice 4. |
 | Step 4 | Queries take strongly typed identifiers (`GetUserByIdQuery(UserId)`); the specification was updated first. | Advice from the `dotnet-strongly-typed-ids` skill: type safety belongs in handler parameters. |
+| Step 8 | Architecture tests check the compiled assembly references as well as type dependencies, and one guard test proves the dependency check can see a dependency at all. | NetArchTest passes a rule whose filter matches no type, so a rule could pass without checking anything. |
 | Step 7 | The list test replaces the service clock with a fake clock and creates work items out of order. | It proves the order comes from the creation time, not from the order of the requests. The first attempt used `SetUtcNow`, which refuses to move a clock backwards; `AdjustTime` does. |
 | Step 6 | `CreateWorkItemRequestValidator` names `FluentValidation.ValidationContext` in full. | FastEndpoints also has a type called `ValidationContext`. |
 | Step 3 | Endpoints use an alias for their handler type. | FastEndpoints has its own `ICommandHandler` for its command bus, and the names clashed. |
