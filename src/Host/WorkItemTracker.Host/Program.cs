@@ -2,18 +2,20 @@ using FastEndpoints;
 using FastEndpoints.Swagger;
 using Microsoft.AspNetCore.WebUtilities;
 using WorkItemTracker.Users.Features;
+using WorkItemTracker.WorkItems.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
-    .AddUsersModule();
+    .AddUsersModule()
+    .AddWorkItemsModule();
 
 builder.Services
     .AddFastEndpoints(options =>
     {
         // Endpoints are found only in the module assemblies the host names here.
         options.DisableAutoDiscovery = true;
-        options.Assemblies = [typeof(UsersModule).Assembly];
+        options.Assemblies = [typeof(UsersModule).Assembly, typeof(WorkItemsModule).Assembly];
     })
     .SwaggerDocument(options => options.DocumentSettings = settings =>
     {

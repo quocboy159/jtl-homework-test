@@ -5,4 +5,7 @@
     <ProjectReference Include="../../Users/WorkItemTracker.Users.PublicApi/WorkItemTracker.Users.PublicApi.csproj" />
     <ProjectReference Include="../../../Shared/WorkItemTracker.SharedKernel.Endpoints/WorkItemTracker.SharedKernel.Endpoints.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WorkItemTracker.WorkItems.UnitTests" />
+  </ItemGroup>
 </Project>
