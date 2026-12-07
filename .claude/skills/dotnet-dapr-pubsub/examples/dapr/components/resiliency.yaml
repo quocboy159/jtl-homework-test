@@ -1,0 +1,22 @@
+# Bounded retries for messages delivered to subscribers through the "pubsub" component.
+# After the last retry the message goes to the subscription's dead letter topic.
+# Without this file a failed delivery is NOT retried: it is dead-lettered at once (or lost, if
+# the subscription has no dead letter topic).
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: pubsub-resiliency
+scopes:
+  - stock-service
+spec:
+  policies:
+    retries:
+      pubsubInbound:
+        policy: exponential
+        maxInterval: 30s
+        maxRetries: 5
+  targets:
+    components:
+      pubsub:
+        inbound:
+          retry: pubsubInbound

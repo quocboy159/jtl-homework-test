@@ -1,0 +1,82 @@
+# Trimmed from the vertical-slices template .editorconfig (598 lines). An excerpt, not a drop-in:
+# the full file lowers about 80 more rules, each under a comment naming the rule.
+root= true
+
+[*.cs]
+trim_trailing_whitespace= true
+insert_final_newline= true
+end_of_line = lf
+
+[*]
+indent_style = tab
+indent_size = 4
+
+# Dotnet code style settings:
+# Rules at :error fail the build when EnforceCodeStyleInBuild is true; :suggestion never does.
+[*.{cs,vb}]
+
+# this. and Me. preferences
+dotnet_style_qualification_for_event = false:error
+dotnet_style_qualification_for_field = false:error
+dotnet_style_qualification_for_method = false:error
+dotnet_style_qualification_for_property = false:error
+
+# Language keywords vs BCL types preferences
+dotnet_style_predefined_type_for_locals_parameters_members = true:error
+dotnet_style_predefined_type_for_member_access = true:error
+
+# Modifier preferences
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:error
+
+# Field preferences
+dotnet_style_readonly_field = true:error
+
+# Parameter preferences
+dotnet_code_quality_unused_parameters = all:error
+
+#### C# Coding Conventions ####
+
+# Namespace preferences
+csharp_style_namespace_declarations = file_scoped:error
+
+# var preferences
+csharp_style_var_elsewhere = true:suggestion
+csharp_style_var_for_built_in_types = true:error
+csharp_style_var_when_type_is_apparent = true:error
+
+# Pattern matching preferences
+csharp_style_pattern_matching_over_as_with_null_check = true:error
+csharp_style_pattern_matching_over_is_with_cast_check = true:error
+csharp_style_prefer_switch_expression = true:error
+
+# Code-block preferences
+csharp_prefer_braces = true:error
+csharp_prefer_simple_using_statement = true:error
+
+# 'using' directive preferences
+csharp_using_directive_placement = outside_namespace:error
+
+# .NET Code Analyzers rules
+# Every lowered severity sits under a comment naming the rule, so a reviewer can tell policy from a hidden finding.
+
+# CA1002: Do not expose generic lists
+dotnet_diagnostic.CA1002.severity = none
+
+# CA1822: Mark members as static
+dotnet_diagnostic.CA1822.severity = suggestion
+
+# CA2007: Consider calling ConfigureAwait on the awaited task
+dotnet_diagnostic.CA2007.severity = none
+
+# Meziantou.Analyzer
+
+[*.cs]
+
+# MA0004: Use Task.ConfigureAwait
+dotnet_diagnostic.MA0004.severity = none
+
+dotnet_analyzer_diagnostic.category-roslynator.severity = error
+roslynator_analyzers.enabled_by_default = true
+
+# RCS1036: Remove unnecessary blank line
+dotnet_diagnostic.RCS1036.severity = none

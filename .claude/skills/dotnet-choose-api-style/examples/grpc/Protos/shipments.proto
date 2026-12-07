@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+option csharp_namespace = "Shipments.Grpc";
+
+package shipments.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service ShipmentTracking {
+  rpc GetShipment (GetShipmentRequest) returns (ShipmentReply);
+  rpc WatchShipmentStatus (WatchShipmentStatusRequest) returns (stream ShipmentStatusUpdate);
+}
+
+message GetShipmentRequest {
+  string number = 1;
+}
+
+message ShipmentReply {
+  string number = 1;
+  string carrier = 2;
+  ShipmentStatus status = 3;
+  google.protobuf.Timestamp updated_at = 4;
+}
+
+message WatchShipmentStatusRequest {
+  string number = 1;
+}
+
+message ShipmentStatusUpdate {
+  string number = 1;
+  ShipmentStatus status = 2;
+  google.protobuf.Timestamp changed_at = 3;
+}
+
+enum ShipmentStatus {
+  SHIPMENT_STATUS_UNSPECIFIED = 0;
+  SHIPMENT_STATUS_CREATED = 1;
+  SHIPMENT_STATUS_DISPATCHED = 2;
+  SHIPMENT_STATUS_IN_TRANSIT = 3;
+  SHIPMENT_STATUS_DELIVERED = 4;
+  SHIPMENT_STATUS_CANCELLED = 5;
+}

@@ -1,0 +1,34 @@
+# RabbitMQ pub/sub component. metadata.name is the pubsub name in code (ShipmentsPubSub.Name).
+# Loaded by "dapr run --resources-path ./dapr/components" and by the Aspire sidecar (examples/AppHost.cs).
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: pubsub
+spec:
+  type: pubsub.rabbitmq
+  version: v1
+  metadata:
+    # Read from the sidecar's environment. Names starting with DAPR_ are rejected.
+    # Local only: export PUBSUB_RABBITMQ_CONNECTION=amqp://guest:guest@localhost:5672
+    # Never ship guest:guest; in production use a secret store (secretKeyRef + auth.secretStore).
+    - name: connectionString
+      envRef: PUBSUB_RABBITMQ_CONNECTION
+    # The defaults lose messages: an auto-deleted queue while the subscriber is down.
+    - name: durable
+      value: "true"
+    - name: deletedWhenUnused
+      value: "false"
+    - name: deliveryMode
+      value: "2"            # persistent messages
+    - name: autoAck
+      value: "false"
+    - name: requeueInFailure
+      value: "false"        # retries come from resiliency.yaml, not from a broker requeue loop
+    - name: prefetchCount
+      value: "10"           # 0 = everything at once
+    - name: publisherConfirm
+      value: "true"         # PublishEventAsync returns after the broker has the message
+# Optional: only these app ids may load the component.
+scopes:
+  - shipment-service
+  - stock-service
