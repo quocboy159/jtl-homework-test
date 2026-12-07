@@ -22,8 +22,8 @@ After the fixes of reviews 2 and 3: build with warnings as errors is clean; User
 | 6 | Slice `CreateWorkItem` (criteria 7 to 9) | Done | `dotnet-remove-mediatr`, `csharp-xunit` | WorkItems unit tests 19 passed, integration tests 18 passed | Review 2 (steps 5 and 6): 0 high, 0 medium, 3 low, all fixed |
 | 7 | Slice `GetWorkItemsByAssignee` (criteria 10 to 12) | Done | `dotnet-remove-mediatr`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests 22 passed, integration tests 24 passed | Review 3: 0 high, 0 medium, 2 low, all fixed |
 | 8 | Architecture tests (criterion 13) | Done, reviewed in step 9 | `csharp-xunit` | Architecture tests 20 passed | Part of the final review |
-| 9 | Final review and fixes | Not started | `dotnet-clean-code-review` | | |
-| 10 | `.http` file, README, ai-journey (criteria 14 and 15) | Not started | | | |
+| 9 | Final review and fixes | In review | `dotnet-clean-code-review` | 110 passed | Review 4: 0 high, 0 medium, 9 low, waiting for the human |
+| 10 | `.http` file, README, ai-journey (criteria 14 and 15) | In review (drafts written, the human reads them) | none | Service run by hand: all four endpoints and the main errors give the specified status codes | Section 9 of `docs/reviewer.md` still to run |
 
 ## Commits
 
@@ -85,6 +85,28 @@ Read-only AI session, pinned to commit `652d7dc`. Result: 0 high, 0 medium, 2 lo
 |---|---|---|---|---|
 | 1 | Low | Items with the same creation time have no defined order; the in-memory database hides this, a relational one would not. | Fix | Fixed. The specification now orders ties by `id`; the query adds `ThenBy(Id)`, and `WorkItemId` became comparable. New test: `HandleAsync_WithSameCreationTime_OrdersByIdentifier`. |
 | 2 | Low | The ordering integration test does not compare `id` and every `createdAtUtc` with what was created. | Fix | Fixed |
+
+## Review 4: final review of the whole repository (step 9)
+
+Read-only AI session, pinned to commit `82952f7`, using the `dotnet-clean-code-review` skill and `docs/reviewer.md` sections 1 to 8. Build: clean, 0 warnings. Tests: 110 passed. Result: 0 high, 0 medium, 9 low. Waiting for the human's decision.
+
+| # | Source | Finding | Decision | Status |
+|---|---|---|---|---|
+| 4.1 | Clean code, rule 7 | `User` and `WorkItem` derive from `AggregateRoot`, which derives from `Entity`: three levels, and `AggregateRoot` adds no members. | Waiting | Open |
+| 4.2 | Clean code, rule 8 | The same mapping from a failed `Result` to a validation failure is written in three validators. | Waiting | Open |
+| 4.3 | Clean code, rule 8 | `Result.Success()`, `Result.Failure(...)` and their generic forms have no callers; handlers use the implicit conversions. | Waiting | Open |
+| 4.4 | Clean code, G2 | `Directory.Build.props` says unused usings fail the build, but `.editorconfig` sets no severity for them, so nothing fails. The reviewer proved it with a scratch copy. | Waiting | Open |
+| 4.5 | Reviewer, section 1 | The specification says FastEndpoints always adds `detail`; it does so only when there is exactly one error. | Waiting | Open |
+| 4.6 | Reviewer, section 7 | The specification says each test class gets a "uniquely named" database; isolation comes from one database root per test host. | Waiting | Open |
+| 4.7 | Reviewer, section 2 | `docs/architecture.md` shows the contract with `= default` on the cancellation token; the code has none. | Waiting | Open |
+| 4.8 | Reviewer, section 8 | `requests/WorkItemTracker.http` was not committed yet (it was being written in parallel). | Fixed by the step 10 commit | Fixed |
+| 4.9 | Reviewer, section 7 | One unit test name has no scenario part. | Waiting | Open |
+
+## Human verification run (step 10)
+
+The service was started with `dotnet run` and called by hand. `POST /users` gave 201 with `Location`; `GET /users/{id}` 200; two `POST /work-items` 201; `GET /work-items?assigneeId=` 200; a duplicate username 409; a malformed identifier 400; an unknown assignee 404; a missing assignee 400; Swagger listed all routes.
+
+The first attempt reported 400 for both GET requests. The cause was the AI's own test script, not the service: it sent `Content-Type: application/json` with an empty body on GET, which FastEndpoints tries to read as a JSON body. A GET without that header returns 200. The `.http` file sends no content type on GET.
 
 ## Differences from the plan
 

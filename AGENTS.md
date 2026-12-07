@@ -10,7 +10,7 @@ command/query handlers and domain-driven design. It is a take-home task; `docs/`
 - `docs/progress.md`: status of every step, test results, review findings, differences from the plan. Update it after each step.
 
 ## Stack
-- .NET 8 (`net8.0`, C# 12), built with the .NET 9 or 10 SDK; FastEndpoints 8.3.0 (9.x needs net10) + FastEndpoints.Swagger
+- .NET 8 (`net8.0`, C# 12), built with the .NET 9 or 10 software development kit; FastEndpoints 8.3.0 (9.x needs net10) + FastEndpoints.Swagger
 - Entity Framework Core 8 InMemory, one DbContext per module; own `Result<T>` / `Error` in `src/Shared/WorkItemTracker.SharedKernel/Results/`
 - Tests: xunit, Shouldly, Microsoft.AspNetCore.Mvc.Testing, Microsoft.Extensions.TimeProvider.Testing, NetArchTest.Rules
 - Package versions only in `Directory.Packages.props`; shared settings in `Directory.Build.props`

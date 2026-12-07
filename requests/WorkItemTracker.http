@@ -1,0 +1,76 @@
+# Calls the four endpoints, then the main error cases.
+# Start the service first:  dotnet run --project src/Host/WorkItemTracker.Host
+# Run the requests from top to bottom: later requests reuse identifiers from earlier responses.
+# Works in Visual Studio 2022 (17.12 or later), Rider, and Visual Studio Code with the REST Client extension.
+
+@baseUrl = http://localhost:5223
+
+### 1. Create a user -> 201 Created, Location: /users/{id}
+# @name createAlice
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{ "username": "alice" }
+
+### 2. Get the user by identifier -> 200 OK
+GET {{baseUrl}}/users/{{createAlice.response.body.$.id}}
+
+### 3. Create a work item for the user -> 201 Created
+POST {{baseUrl}}/work-items
+Content-Type: application/json
+
+{ "name": "Write the report", "assigneeId": "{{createAlice.response.body.$.id}}" }
+
+### 4. Create a second work item for the same user -> 201 Created
+POST {{baseUrl}}/work-items
+Content-Type: application/json
+
+{ "name": "Review the pull request", "assigneeId": "{{createAlice.response.body.$.id}}" }
+
+### 5. List the user's work items, oldest first -> 200 OK with two items
+GET {{baseUrl}}/work-items?assigneeId={{createAlice.response.body.$.id}}
+
+
+### ---------- Error cases (all return Problem Details) ----------
+
+### 6. Username too short -> 400, code Users.UsernameLength
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{ "username": "al" }
+
+### 7. Username with a character that is not allowed -> 400, code Users.UsernameCharacters
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{ "username": "alice smith" }
+
+### 8. Same username in other letter case -> 409, code Users.UsernameTaken
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{ "username": "ALICE" }
+
+### 9. Unknown user -> 404, code Users.NotFound
+GET {{baseUrl}}/users/3f2a1c9e-7b4d-4e8a-9c1f-2d6b8e0a5f13
+
+### 10. Malformed identifier -> 400, error name id
+GET {{baseUrl}}/users/not-a-guid
+
+### 11. Empty work item name and empty assignee -> 400, codes WorkItems.NameEmpty and WorkItems.AssigneeEmpty
+POST {{baseUrl}}/work-items
+Content-Type: application/json
+
+{ "name": "   ", "assigneeId": "00000000-0000-0000-0000-000000000000" }
+
+### 12. Work item for an unknown user -> 404, code WorkItems.AssigneeNotFound, nothing saved
+POST {{baseUrl}}/work-items
+Content-Type: application/json
+
+{ "name": "Write the report", "assigneeId": "3f2a1c9e-7b4d-4e8a-9c1f-2d6b8e0a5f13" }
+
+### 13. List for an unknown user -> 404, code WorkItems.AssigneeNotFound
+GET {{baseUrl}}/work-items?assigneeId=3f2a1c9e-7b4d-4e8a-9c1f-2d6b8e0a5f13
+
+### 14. List without an assignee -> 400, code WorkItems.AssigneeEmpty
+GET {{baseUrl}}/work-items
