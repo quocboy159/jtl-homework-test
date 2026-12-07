@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../WorkItemTracker.Users.Domain/WorkItemTracker.Users.Domain.csproj" />
+    <ProjectReference Include="../WorkItemTracker.Users.Infrastructure/WorkItemTracker.Users.Infrastructure.csproj" />
+    <ProjectReference Include="../WorkItemTracker.Users.PublicApi/WorkItemTracker.Users.PublicApi.csproj" />
+    <ProjectReference Include="../../../Shared/WorkItemTracker.SharedKernel.Endpoints/WorkItemTracker.SharedKernel.Endpoints.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WorkItemTracker.Users.UnitTests" />
+  </ItemGroup>
+</Project>

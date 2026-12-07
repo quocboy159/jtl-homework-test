@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Shared/WorkItemTracker.SharedKernel/WorkItemTracker.SharedKernel.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Only persistence may rebuild value objects without checking the rules again. -->
+    <InternalsVisibleTo Include="WorkItemTracker.Users.Infrastructure" />
+  </ItemGroup>
+</Project>
