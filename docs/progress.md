@@ -22,7 +22,7 @@ After the fixes of reviews 2 and 3: build with warnings as errors is clean; User
 | 6 | Slice `CreateWorkItem` (criteria 7 to 9) | Done | `dotnet-remove-mediatr`, `csharp-xunit` | WorkItems unit tests 19 passed, integration tests 18 passed | Review 2 (steps 5 and 6): 0 high, 0 medium, 3 low, all fixed |
 | 7 | Slice `GetWorkItemsByAssignee` (criteria 10 to 12) | Done | `dotnet-remove-mediatr`, `dotnet-strongly-typed-ids`, `csharp-xunit` | WorkItems unit tests 22 passed, integration tests 24 passed | Review 3: 0 high, 0 medium, 2 low, all fixed |
 | 8 | Architecture tests (criterion 13) | Done, reviewed in step 9 | `csharp-xunit` | Architecture tests 20 passed | Part of the final review |
-| 9 | Final review and fixes | In review | `dotnet-clean-code-review` | 110 passed | Review 4: 0 high, 0 medium, 9 low, waiting for the human |
+| 9 | Final review and fixes | Done | `dotnet-clean-code-review` | 110 passed | Review 4: 0 high, 0 medium, 9 low; 8 fixed, 1 kept |
 | 10 | `.http` file, README, ai-journey (criteria 14 and 15) | In review (drafts written, the human reads them) | none | Service run by hand: all four endpoints and the main errors give the specified status codes | Section 9 of `docs/reviewer.md` still to run |
 
 ## Commits
@@ -47,7 +47,7 @@ After the fixes of reviews 2 and 3: build with warnings as errors is clean; User
 | 7 Create work item returns 201 with body | Passing | `CreateWorkItemCommandHandlerTests` (fixed clock), `CreateWorkItem_ForExistingUser_Returns201` |
 | 8 Invalid name or assignee returns 400 | Passing | `WorkItemNameTests`, `AssigneeIdTests`, `CreateWorkItem_WithInvalidInput_Returns400`, `CreateWorkItem_WithTooLongName_Returns400`, `CreateWorkItem_WithoutAssignee_Returns400`, `CreateWorkItem_WithoutName_Returns400`, `CreateWorkItem_WithMalformedAssigneeId_Returns400` |
 | 9 Unknown assignee returns 404, nothing saved | Passing | `HandleAsync_ForUnknownAssignee_ReturnsNotFoundAndSavesNothing`, `CreateWorkItem_ForUnknownAssignee_Returns404` |
-| 10 List returns only that user's items, oldest first | Passing | `HandleAsync_ReturnsOnlyAssigneesItemsOldestFirst`, `ListWorkItems_ReturnsOnlyAssigneesItemsInOrder` (fake clock, items created out of order) |
+| 10 List returns only that user's items, oldest first | Passing | `HandleAsync_WithItemsForSeveralUsers_ReturnsOnlyAssigneesItemsOldestFirst`, `ListWorkItems_ReturnsOnlyAssigneesItemsInOrder` (fake clock, items created out of order) |
 | 11 Existing user with no items returns an empty list | Passing | `HandleAsync_ForExistingUserWithoutItems_ReturnsEmptyList`, `ListWorkItems_ForUserWithoutItems_ReturnsEmptyList` |
 | 12 Unknown user 404, missing or malformed identifier 400 | Passing | `ListWorkItems_ForUnknownUser_Returns404`, `ListWorkItems_WithoutAssigneeId_Returns400`, `ListWorkItems_WithEmptyAssigneeId_Returns400`, `ListWorkItems_WithMalformedAssigneeId_Returns400` |
 | 13 Module and domain dependency rules | Passing | `ProjectReferenceTests` (the allowed references table, read from the compiled assemblies), `ModuleBoundaryTests`, `LayerTests` |
@@ -88,19 +88,19 @@ Read-only AI session, pinned to commit `652d7dc`. Result: 0 high, 0 medium, 2 lo
 
 ## Review 4: final review of the whole repository (step 9)
 
-Read-only AI session, pinned to commit `82952f7`, using the `dotnet-clean-code-review` skill and `docs/reviewer.md` sections 1 to 8. Build: clean, 0 warnings. Tests: 110 passed. Result: 0 high, 0 medium, 9 low. Waiting for the human's decision.
+Read-only AI session, pinned to commit `82952f7`, using the `dotnet-clean-code-review` skill and `docs/reviewer.md` sections 1 to 8. Build: clean, 0 warnings. Tests: 110 passed. Result: 0 high, 0 medium, 9 low. The human approved fixing 4.2 to 4.9 and keeping 4.1.
 
 | # | Source | Finding | Decision | Status |
 |---|---|---|---|---|
-| 4.1 | Clean code, rule 7 | `User` and `WorkItem` derive from `AggregateRoot`, which derives from `Entity`: three levels, and `AggregateRoot` adds no members. | Waiting | Open |
-| 4.2 | Clean code, rule 8 | The same mapping from a failed `Result` to a validation failure is written in three validators. | Waiting | Open |
-| 4.3 | Clean code, rule 8 | `Result.Success()`, `Result.Failure(...)` and their generic forms have no callers; handlers use the implicit conversions. | Waiting | Open |
-| 4.4 | Clean code, G2 | `Directory.Build.props` says unused usings fail the build, but `.editorconfig` sets no severity for them, so nothing fails. The reviewer proved it with a scratch copy. | Waiting | Open |
-| 4.5 | Reviewer, section 1 | The specification says FastEndpoints always adds `detail`; it does so only when there is exactly one error. | Waiting | Open |
-| 4.6 | Reviewer, section 7 | The specification says each test class gets a "uniquely named" database; isolation comes from one database root per test host. | Waiting | Open |
-| 4.7 | Reviewer, section 2 | `docs/architecture.md` shows the contract with `= default` on the cancellation token; the code has none. | Waiting | Open |
+| 4.1 | Clean code, rule 7 | `User` and `WorkItem` derive from `AggregateRoot`, which derives from `Entity`: three levels, and `AggregateRoot` adds no members. Keep, with the reason in the code comment | Kept |
+| 4.2 | Clean code, rule 8 | The same mapping from a failed `Result` to a validation failure is written in three validators. Fix | Fixed: one extension, `ValidationContextExtensions.AddFailureIfAny`, in `SharedKernel.Endpoints` |
+| 4.3 | Clean code, rule 8 | `Result.Success()`, `Result.Failure(...)` and their generic forms have no callers; handlers use the implicit conversions. Fix | Fixed: removed; `Result` is now abstract |
+| 4.4 | Clean code, G2 | `Directory.Build.props` says unused usings fail the build, but `.editorconfig` sets no severity for them, so nothing fails. The reviewer proved it with a scratch copy. Fix | Fixed: `.editorconfig` sets the rule to warning. A planted unused using failed the build, as intended, and was removed. |
+| 4.5 | Reviewer, section 1 | The specification says FastEndpoints always adds `detail`; it does so only when there is exactly one error. Fix | Fixed in the specification |
+| 4.6 | Reviewer, section 7 | The specification says each test class gets a "uniquely named" database; isolation comes from one database root per test host. Fix | Fixed in the specification |
+| 4.7 | Reviewer, section 2 | `docs/architecture.md` shows the contract with `= default` on the cancellation token; the code has none. Fix | Fixed in the architecture document |
 | 4.8 | Reviewer, section 8 | `requests/WorkItemTracker.http` was not committed yet (it was being written in parallel). | Fixed by the step 10 commit | Fixed |
-| 4.9 | Reviewer, section 7 | One unit test name has no scenario part. | Waiting | Open |
+| 4.9 | Reviewer, section 7 | One unit test name has no scenario part. Fix | Fixed: renamed to `HandleAsync_WithItemsForSeveralUsers_ReturnsOnlyAssigneesItemsOldestFirst` |
 
 ## Human verification run (step 10)
 

@@ -120,7 +120,7 @@ Business failure (404 or 409):
 ```
 
 - `title` and `type` follow the status code.
-- FastEndpoints also adds `detail`, which repeats the reason of the first error. It is meant for people, like `reason`.
+- When there is exactly one error, FastEndpoints also adds `detail`, which repeats its reason. It is meant for people, like `reason`.
 - `code` is stable and meant for programs. `reason` is meant for people and may change.
 
 ### Error catalogue
@@ -223,7 +223,7 @@ Each method registers the module's database context, repository, handlers and (f
 |---|---|---|---|
 | Unit tests for the domain | xunit, Shouldly | none | Every value object rule and its boundary values. |
 | Unit tests for handlers | xunit, Shouldly, fakes | a fresh in-memory database per test, or a fake `IUsersModuleApi` | The rules that need other data, and what gets saved. |
-| Integration tests | `WebApplicationFactory<Program>` | a fresh, uniquely named in-memory database per test class | The real web contract: routes, status codes, headers, bodies, Problem Details. |
+| Integration tests | `WebApplicationFactory<Program>` | a fresh in-memory database per test class: each test host gets its own database root | The real web contract: routes, status codes, headers, bodies, Problem Details. |
 | Architecture tests | NetArchTest | none | The allowed references in section 5. |
 
 Test names follow `Method_Scenario_ExpectedResult`, for example `CreateUser_WhenUsernameIsTakenInOtherCase_ReturnsConflict`.

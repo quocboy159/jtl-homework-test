@@ -7,6 +7,8 @@ insert_final_newline = true
 
 [*.cs]
 indent_size = 4
+# Unused usings fail the build (with EnforceCodeStyleInBuild and warnings treated as errors).
+dotnet_diagnostic.IDE0005.severity = warning
 
 [*.{json,yml,yaml,ts,tsx,js,css,html,md}]
 indent_size = 2

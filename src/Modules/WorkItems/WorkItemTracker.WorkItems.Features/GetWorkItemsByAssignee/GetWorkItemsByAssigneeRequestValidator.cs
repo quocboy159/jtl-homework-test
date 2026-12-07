@@ -1,6 +1,6 @@
 using FastEndpoints;
 using FluentValidation;
-using FluentValidation.Results;
+using WorkItemTracker.SharedKernel.Endpoints;
 using WorkItemTracker.WorkItems.Domain;
 
 namespace WorkItemTracker.WorkItems.Features.GetWorkItemsByAssignee;
@@ -12,15 +12,6 @@ namespace WorkItemTracker.WorkItems.Features.GetWorkItemsByAssignee;
 internal sealed class GetWorkItemsByAssigneeRequestValidator : Validator<GetWorkItemsByAssigneeRequest>
 {
     public GetWorkItemsByAssigneeRequestValidator() =>
-        RuleFor(request => request.AssigneeId).Custom((assigneeId, context) =>
-        {
-            var result = AssigneeId.Create(assigneeId);
-            if (result.IsFailure)
-            {
-                context.AddFailure(new ValidationFailure(context.PropertyPath, result.Error.Description)
-                {
-                    ErrorCode = result.Error.Code
-                });
-            }
-        });
+        RuleFor(request => request.AssigneeId)
+            .Custom((assigneeId, context) => context.AddFailureIfAny(AssigneeId.Create(assigneeId)));
 }

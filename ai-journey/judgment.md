@@ -29,12 +29,14 @@ The AI drafted this file from the session; the candidate reviews and edits it be
 | 9 | The list had no defined order for items created at the same instant. The in-memory database hid it. | Reviewer finding 3.1 | The specification and the query now order ties by identifier. |
 | 10 | The ordering test first used `SetUtcNow`, which cannot move the clock backwards. | The test run | `AdjustTime`. |
 | 11 | Architecture tests can pass without checking anything, because NetArchTest accepts a filter that matches no type. | The AI, while writing them | A guard test proves the tool sees the known dependency from WorkItems to Users. |
+| 12 | During the manual check, the AI reported that valid GET requests returned 400. Its own script had sent a JSON content type with an empty body. | The AI, by comparing a request with and without the header before reporting a bug | Recorded as a false alarm; the `.http` file sends no content type on GET. |
+| 13 | A build comment said unused usings fail the build; they did not, because no severity was set. | Reviewer finding 4.4, which proved it with a scratch copy | The rule is now a warning, and a planted unused using fails the build. |
 
 ## Where the AI helped most
 
 - **Questions before answers.** The first analysis asked 11 questions instead of inventing behavior. Every answer became a numbered decision in the plan.
 - **Checking facts instead of assuming them.** FastEndpoints 9 targets .NET 10 only, so version 8.3.0 was chosen. FluentAssertions 8 and MediatR 13 need commercial licenses. A throwaway probe showed how FastEndpoints names a malformed identifier in a request body, so the specification is based on the real behavior.
-- **Separate reviewers.** Four read-only sessions found 12 issues across reviews 1 to 3: 4 medium, 8 low, none high. None was a broken feature. Most were tests that could pass while the code was wrong, which is the kind of gap a self-review misses.
+- **Separate reviewers.** Four read-only sessions found 21 issues: 4 medium, 17 low, none high. None was a broken feature. Most were tests that could pass while the code was wrong, which is the kind of gap a self-review misses.
 - **Tests that check the documents.** `ErrorCatalogueTests` reads the error catalogue from `docs/specification.md` and compares it with the code. Changing one message in the specification made the test fail, as intended.
 
 ## Remaining limits

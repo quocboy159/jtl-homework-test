@@ -1,7 +1,6 @@
 using FastEndpoints;
 using FluentValidation;
-using FluentValidation.Results;
-using WorkItemTracker.SharedKernel.Results;
+using WorkItemTracker.SharedKernel.Endpoints;
 using WorkItemTracker.WorkItems.Domain;
 
 namespace WorkItemTracker.WorkItems.Features.CreateWorkItem;
@@ -14,21 +13,10 @@ internal sealed class CreateWorkItemRequestValidator : Validator<CreateWorkItemR
 {
     public CreateWorkItemRequestValidator()
     {
-        RuleFor(request => request.Name).Custom((name, context) =>
-            AddFailureIfAny(WorkItemName.Create(name), context));
+        RuleFor(request => request.Name)
+            .Custom((name, context) => context.AddFailureIfAny(WorkItemName.Create(name)));
 
-        RuleFor(request => request.AssigneeId).Custom((assigneeId, context) =>
-            AddFailureIfAny(AssigneeId.Create(assigneeId), context));
-    }
-
-    private static void AddFailureIfAny<T>(Result<T> result, FluentValidation.ValidationContext<CreateWorkItemRequest> context)
-    {
-        if (result.IsFailure)
-        {
-            context.AddFailure(new ValidationFailure(context.PropertyPath, result.Error.Description)
-            {
-                ErrorCode = result.Error.Code
-            });
-        }
+        RuleFor(request => request.AssigneeId)
+            .Custom((assigneeId, context) => context.AddFailureIfAny(AssigneeId.Create(assigneeId)));
     }
 }

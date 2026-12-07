@@ -6,7 +6,7 @@ namespace WorkItemTracker.SharedKernel.Results;
 /// The outcome of an operation that can fail for an expected business reason.
 /// Expected failures are returned as values instead of being thrown as exceptions.
 /// </summary>
-public class Result
+public abstract class Result
 {
     protected Result(Error? error) => Error = error;
 
@@ -17,14 +17,6 @@ public class Result
 
     [MemberNotNullWhen(true, nameof(Error))]
     public bool IsFailure => !IsSuccess;
-
-    public static Result Success() => new(null);
-
-    public static Result Failure(Error error) => new(error ?? throw new ArgumentNullException(nameof(error)));
-
-    public static Result<TValue> Success<TValue>(TValue value) => Result<TValue>.Success(value);
-
-    public static Result<TValue> Failure<TValue>(Error error) => Result<TValue>.Failure(error);
 }
 
 /// <summary>
@@ -46,7 +38,7 @@ public sealed class Result<TValue> : Result
 
     public static Result<TValue> Success(TValue value) => new(value, null);
 
-    public static new Result<TValue> Failure(Error error) =>
+    public static Result<TValue> Failure(Error error) =>
         new(default, error ?? throw new ArgumentNullException(nameof(error)));
 
     public static implicit operator Result<TValue>(TValue value) => Success(value);

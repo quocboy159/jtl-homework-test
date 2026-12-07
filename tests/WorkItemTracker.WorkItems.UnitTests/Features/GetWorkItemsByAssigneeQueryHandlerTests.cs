@@ -15,7 +15,7 @@ public sealed class GetWorkItemsByAssigneeQueryHandlerTests
     private readonly FakeUsersModuleApi _usersModuleApi = new(Alice, Bob);
 
     [Fact]
-    public async Task HandleAsync_ReturnsOnlyAssigneesItemsOldestFirst()
+    public async Task HandleAsync_WithItemsForSeveralUsers_ReturnsOnlyAssigneesItemsOldestFirst()
     {
         await SaveAsync("Alice second", Alice, Start.AddMinutes(2));
         await SaveAsync("Bob only", Bob, Start.AddMinutes(1));
