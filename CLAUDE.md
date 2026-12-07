@@ -90,7 +90,8 @@ tests/WorkItemTracker.ArchitectureTests/   project references and module boundar
 
 ## Workflow
 - Docs first: change `docs/specification.md` (routes, codes, criteria) before the code, and get approval.
-- One vertical slice at a time: build, focused tests, then a read-only review with `docs/reviewer.md` in a separate session.
+- One vertical slice at a time: build, focused tests, then a read-only review in a separate session whose prompt begins
+  "Follow docs/reviewer.md exactly" (the reviewer loads the `dotnet-clean-code-review` skill in review mode).
   Show the findings to the human before fixing anything.
 - Load the skill named for the step in `docs/plan.md` section 6 (skills in `.claude/skills/`) before writing that step's code.
 - After each step update `docs/progress.md` (status, test run, findings, differences from the plan). Then `/security-review`.

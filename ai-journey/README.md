@@ -11,11 +11,13 @@ How AI was directed and checked while building this service. The structure follo
 
 ## How the work ran
 
-1. **Requirements:** the AI analyzed the brief and listed questions, without designing anything. The human answered them and set the rule against abbreviations.
-2. **Plan:** plan mode, multiple-choice decisions, and a layout change to vertical slices asked for by the human. The human approved the plan.
-3. **Architecture and specification:** written in `docs/` after the human pointed out they were missing, then approved. The specification maps every acceptance criterion to named tests.
-4. **Implementation:** one step at a time, each with the project skill that applies to it. After every slice: build, focused tests, then a read-only review in a separate AI session. The human read each review before any fix.
-5. **Record:** [docs/progress.md](../docs/progress.md) holds the status of every step, the test runs, the commits, every review finding with its decision, and every difference from the plan.
+I ran a gated five-phase workflow with Claude Code: Claude proposes, I decide at each gate.
+
+1. **Requirements and plan:** Claude analyzed the brief and only asked questions. I answered them, set the rule against abbreviations, and redirected the layout to vertical slices in plan mode. I approved the plan.
+2. **Architecture and specification:** in `docs/`, approved before any business code. Claude had started scaffolding before this phase; I stopped it ([judgment.md](judgment.md) records the slip and what I would do first next time). The specification maps every acceptance criterion to named tests.
+3. **Implementation:** one slice at a time, each with the project skill for that step. After every slice: build, focused tests, then a read-only review in a separate session. I read each review before any fix.
+4. **Documentation:** README, `.http` file and this folder, reviewed against the tests and the git history like code.
+5. **Delivery:** I run every endpoint myself. [docs/progress.md](../docs/progress.md) holds the status of every step, the test runs, the commits, every review finding with its decision, and every difference from the plan.
 
 ## Results
 

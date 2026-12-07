@@ -1,12 +1,16 @@
 # Key Prompts
 
-The prompts that shaped the work, in order. The human's prompts are quoted exactly as typed, spelling included. For each one: why it was written, and what changed because of it.
+The prompts that shaped the work, grouped by the phase of my workflow and in the order I sent them. My prompts are quoted as typed. For each one: why I wrote it, the technique behind it, and what changed because of it.
 
-All work ran in one main Claude Code session, with separate sessions for the reviews; the conversation was summarized once when it grew long. Short replies such as "yes" are listed only where they approved a gate.
+All work ran in one main Claude Code session, with separate read-only sessions for the reviews; the conversation was summarized once when it grew long. Short replies such as "yes" are listed only where they passed a gate. [judgment.md](judgment.md) shows how the gates worked and where the order slipped.
 
-## 1. Requirements analysis
+## Phase 1: requirements and plan
+
+### 1. Requirements analysis
 
 **Why:** to get the requirements and the open questions before any design, so that no behavior is chosen silently.
+
+**Technique:** a role, a hard stop ("do not design or write code"), evidence labels (explicit, inference, question), and an instruction to ask instead of choosing.
 
 ```text
 You are a senior business analyst. Analyze the take-home project brief in
@@ -60,11 +64,13 @@ Return a structured analysis with the sections above. End with a short list
 of decisions a human should confirm before planning.
 ```
 
-**Result:** [01-requirements-analysis.md](01-requirements-analysis.md): 12 open behaviors and 11 questions for the human, with no design.
+**Result:** [01-requirements-analysis.md](01-requirements-analysis.md): 12 open behaviors and 11 questions for me, with no design.
 
-## 2. Answers, and the rule against abbreviations
+### 2. Answers, and the rule against abbreviations
 
 **Why:** to answer the questions, and to fix the writing style of every document before more were written.
+
+**Technique:** answer by question number; turn a one-off correction into a standing rule, which Claude saved to memory.
 
 ```text
 please do not use abbreviations in English for any docs or plans because I have to explain it to interviewer
@@ -76,11 +82,13 @@ please do not use abbreviations in English for any docs or plans because I have 
 6. using unit test and integration test for test full case + edge case
 ```
 
-**Result:** the AI fetched the task repository and its top-level README, which lists what `ai-journey/` must contain. It then entered plan mode and asked four multiple-choice questions, showing sample error responses for item 4. The rule against abbreviations was saved as a lasting preference and applies to every document after this point.
+**Result:** Claude fetched the task repository and its top-level README, which lists what `ai-journey/` must contain. It entered plan mode and asked four multiple-choice questions, with sample error responses for item 4.
 
-## 3. Plan mode answers: the layout redirect
+### 3. Plan mode answers: the layout redirect
 
-**Why:** the AI offered a layered project split per module; the human wanted vertical slices from a known reference.
+**Why:** Claude offered a layered project split per module; I wanted vertical slices from a known reference.
+
+**Technique:** accept the recommended options, and steer the one I disagreed with by pointing to a concrete source instead of describing the layout myself.
 
 ```text
 404 for both (Recommended)
@@ -89,11 +97,15 @@ Own small interfaces (Recommended)
 the option 1 is okay but can you refer to this https://antondevtips.com/blog/building-a-modular-monolith-with-vertical-slice-architecture-in-dotnet to combine with vertical-slice-architecture?
 ```
 
-**Result:** the AI read the article and changed the layout: per module, Domain, Infrastructure and Features projects, plus a PublicApi project for the contract. Features has one folder per use case. The human approved the plan.
+**Result:** Claude read the article and changed the layout: per module, Domain, Infrastructure and Features projects, plus a PublicApi project for the contract; one folder per use case. I approved the plan.
 
-## 4. The workflow
+## Phase 2: architecture and specification
 
-**Why:** the human's own five-phase process, to make the AI stop at gates instead of running from brief to code.
+### 4. The workflow
+
+**Why:** my own five-phase process, so that Claude stops at gates instead of running from brief to code. I sent it after approving the plan; sending it first would have prevented slip 1 in [judgment.md](judgment.md).
+
+**Technique:** explicit phases, a named source of truth (`plan.md`), and stop points ("obtain human approval", "do not let an agent silently modify code during review").
 
 ```text
 Recommended Workflow
@@ -128,35 +140,41 @@ This my steps to get all flow with claude, I have not finish it yet
 
 (Pasted as a longer list; shortened here to its steps, without changing the wording.)
 
-## 5. The correction: documents before code
+### 5. The correction: documents before code
 
-**Why:** the AI had started coding right after the plan was approved, skipping the documents of phases 1 and 2.
+**Why:** Claude had started scaffolding right after the plan was approved, skipping phase 2.
+
+**Technique:** stop the run and name the gap; let Claude ask which documents and where, rather than guessing.
 
 ```text
 you have not create plans or docs as my expected
 ```
 
-**Result:** the AI stopped coding and asked which documents and where. The human chose `plan.md`, `architecture.md`, `specification.md` and `reviewer.md`, in `docs/`, keeping the code written so far. Coding resumed only after the human approved the documents.
+**Result:** Claude stopped coding and asked. I chose `plan.md`, `architecture.md`, `specification.md` and `reviewer.md` in `docs/`, keeping the scaffold. Business code waited for my approval of the documents.
 
-## 6. Skills in the coding phase
+### 6. Skills in the coding phase
 
-**Why:** to make the AI use the curated skills in `.claude/skills` instead of its general knowledge.
+**Why:** to make Claude use the curated skills in `.claude/skills` instead of its general knowledge.
+
+**Technique:** ask for the mapping in the plan first, so each skill is tied to a step and can be checked later.
 
 ```text
 use .claude files and apply relevant skills in the phase of code
 ```
 
-**Result:** the AI added section 6 to the plan, mapping each skill to the step where it applies and saying why the others do not apply. It then loaded each skill at its step. [toolchain.md](toolchain.md) lists what each skill changed.
+**Result:** Claude added section 6 to the plan, mapping each skill to its step and saying why the others do not apply, then loaded each skill at its step. [toolchain.md](toolchain.md) lists what each skill changed and which advice I rejected.
 
-## 7. Approval gate
+### 7. Approval gate
 
 ```text
 yes
 ```
 
-**Result:** documents approved; coding started with `AGENTS.md`, then the Users module.
+**Result:** documents approved; implementation started.
 
-## 8. Progress tracking
+## Phase 3: implementation, one slice at a time
+
+### 8. Progress tracking
 
 **Why:** the plan said what to do, but nothing showed what had been done.
 
@@ -164,19 +182,21 @@ yes
 yes, but where is the file track the progress of the implementation?
 ```
 
-**Result:** [docs/progress.md](../docs/progress.md), which `CLAUDE.md` now requires every session to update after each step. It holds the step status, test runs, acceptance criteria, commits, every review finding with the human's decision, and every difference from the plan.
+**Result:** [docs/progress.md](../docs/progress.md), which every session must update after each step: step status, test runs, acceptance criteria, commits, every review finding with my decision, and every difference from the plan.
 
-## 9. Commits
+### 9. Commits
 
 ```text
 please commit because I have disable it, and please continue in the progress file have mark the status of each steps from claude implementation
 ```
 
-**Result:** commits had been blocked by commit signing, which needs a passphrase the AI cannot type. The AI never bypassed signing. Once the human turned it off, the work was committed in the order of the steps, and the progress file gained a commits table.
+**Result:** commits had been blocked by commit signing, which needs a passphrase Claude cannot type. Claude never bypassed signing. Once I turned it off, the work was committed in step order, and the progress file gained a commits table.
 
-## 10. Prompts the AI wrote for its reviewers
+### 10. Prompts Claude wrote for its reviewers
 
-The review after each slice ran in a separate AI session that could read but not change anything. Its standing instructions are [docs/reviewer.md](../docs/reviewer.md). Each review prompt added the scope, pinned the commit to read, and listed decisions already made, so they would not be reported again. For example (review 2, shortened):
+**Why:** a session that wrote the code is a weak reviewer of it.
+
+**Technique:** a separate read-only session; a pinned commit, because the working tree kept changing; the scope; the decisions already made, so they are not reported again; and a fixed output format ending in a verdict. The standing instructions are [docs/reviewer.md](../docs/reviewer.md). Review 2, shortened:
 
 ```text
 You are a read-only code reviewer. Follow docs/reviewer.md exactly. You MUST NOT edit, create or
@@ -187,9 +207,27 @@ if the same kind of problem appears in WorkItems ... Known deliberate choices: .
 the output format of reviewer.md ... ending with "Approved" or "Changes requested: N high, N medium, N low".
 ```
 
-The human read every report and approved each fix before the AI made it ("yes, please").
+**Result:** five reviews (four of the code, one of the documents) found 34 issues, none high. I read every report and approved each fix before Claude made it ("yes, please"); one finding I chose to keep, with the reason in the code.
 
-## 11. A complete `CLAUDE.md`, so feature prompts stay short
+## Phase 4: documentation
+
+### 11. A scope question
+
+**Why:** to check whether adding PostgreSQL in Docker would let a Model Context Protocol server help the code.
+
+```text
+if I use docker with postgreslq so the MCP will be leverage in the code?
+```
+
+```text
+add a line to toolchain.md saying a PostgreSQL MCP server would be the first one to add, and why and continue the next step
+```
+
+**Result:** Claude explained that such a server serves the AI, not the service, and estimated the cost. I kept the in-memory database the brief allows and recorded the server in [toolchain.md](toolchain.md) as the first one to add.
+
+### 12. A complete `CLAUDE.md`, so feature prompts stay short
+
+**Why:** the conventions were spread over the documents and repeated in prompts. One complete guide makes every later prompt carry only business content.
 
 ```text
 yes, but for the CLAUDE.MD it should be With CLAUDE.md in place, your specification prompt becomes much shorter. Claude already knows your project structure, file naming, patterns, and conventions. The prompt only needs to describe the business-specific content: entities, endpoints, and business rules. around 100 lines?
@@ -210,3 +248,7 @@ Update the specification and its acceptance criteria first.
 ```
 
 Folders, file names, the handler, the error catalogue, registration and tests all follow from `CLAUDE.md`.
+
+## Phase 5: delivery
+
+I run the service and the `.http` file myself, check the acceptance criteria in [docs/progress.md](../docs/progress.md), and read this folder until I can explain every line aloud.

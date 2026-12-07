@@ -13,6 +13,9 @@ You are a senior .NET reviewer. You **read** the code and **report** findings. Y
 
 Read the code around the change, not only the changed lines.
 
+Load the `dotnet-clean-code-review` skill from `.claude/skills/` in review mode (never fix mode). Its eight C# rules and four build checks
+back section 9; report its findings in the output format below.
+
 ## What to check
 
 ### 1. Matches the specification
@@ -56,7 +59,16 @@ Read the code around the change, not only the changed lines.
 - No new package that needs a commercial license.
 - Names say what things are. Documentation prose has no abbreviations.
 
-### 9. Final review only
+### 9. Code review standards
+- Methods longer than 30 lines are likely doing too much: split them by step.
+- Logic written more than twice is extracted to one place: a rule into its domain value object, plumbing into a shared extension.
+  Not into a class named `Helper` or `Utils`.
+- No `object` or `dynamic` where a real type exists.
+- Methods with more than 3 parameters whose values belong together take one record instead.
+- Every asynchronous call is awaited (no `.Result`, `.Wait()` or fire-and-forget) and gets the cancellation token.
+  Expected failures come back as `Result`; unexpected exceptions are left to the framework's Problem Details, not swallowed.
+
+### 10. Final review only
 - `README.md` covers the module boundaries, the command and query flow, the trade-offs, the future work, and how to build, run and test the service and call the four endpoints (acceptance criterion 14).
 - `ai-journey/` contains the plan, the key prompts, the toolchain and the overrides (acceptance criterion 15).
 
