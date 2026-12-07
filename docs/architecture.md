@@ -10,20 +10,49 @@ The service is a **modular monolith**: one process and one deployment, split int
 
 ## 2. Module boundaries
 
+```mermaid
+flowchart TB
+    Host["<b>Host</b><br/>Program.cs: FastEndpoints, Swagger,<br/>AddUsersModule, AddWorkItemsModule"]
+
+    subgraph Users["Users module"]
+        direction TB
+        UF["Users.Features<br/>(slices, endpoints, UsersModuleApi)"]
+        UD["Users.Domain"]
+        UI["Users.Infrastructure<br/>(UsersDbContext)"]
+        UP["Users.PublicApi<br/>(IUsersModuleApi)"]
+        UF --> UD
+        UF --> UI
+        UI --> UD
+        UF -- implements --> UP
+    end
+
+    subgraph WorkItems["WorkItems module"]
+        direction TB
+        WF["WorkItems.Features<br/>(slices, endpoints)"]
+        WD["WorkItems.Domain"]
+        WI["WorkItems.Infrastructure<br/>(WorkItemsDbContext)"]
+        WF --> WD
+        WF --> WI
+        WI --> WD
+    end
+
+    subgraph Shared["Shared"]
+        direction TB
+        SKE["SharedKernel.Endpoints"]
+        SK["SharedKernel"]
+        SKE --> SK
+    end
+
+    Host --> UF
+    Host --> WF
+    WF -- "calls UserExistsAsync" --> UP
+    UF --> SKE
+    WF --> SKE
+    UD --> SK
+    WD --> SK
 ```
-                    ┌──────────────────────────── Host ────────────────────────────┐
-                    │  Program.cs: FastEndpoints, Swagger, AddUsersModule,          │
-                    │              AddWorkItemsModule                               │
-                    └──────────────┬──────────────────────────────┬────────────────┘
-                                   │                              │
-          ┌──────────── Users module ───────────┐   ┌────────── WorkItems module ──────────┐
-          │ Features  (slices, endpoints)       │   │ Features  (slices, endpoints)         │
-          │   │            │                    │   │   │            │                      │
-          │ Domain     Infrastructure           │   │ Domain     Infrastructure             │
-          │                                     │   │                                       │
-          │ PublicApi  ◄────────────────────────┼───┼── calls IUsersModuleApi               │
-          └─────────────────────────────────────┘   └───────────────────────────────────────┘
-```
+
+Arrows point from a project to the project it references. The only arrow that crosses from one module into another is WorkItems calling `Users.PublicApi`.
 
 | Rule | Why |
 |---|---|
