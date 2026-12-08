@@ -2,6 +2,21 @@
 
 How AI was directed and checked while building this service. The structure follows the four parts the task asks for.
 
+## Start here: one decision traced from the brief to the tests
+
+**What happens when a work item is assigned to a user who does not exist?** The brief does not say.
+
+| Stage | Where to see it |
+|---|---|
+| The AI asked instead of choosing | My first prompt told it to ask about unspecified behavior rather than choose ([prompts.md, prompt 1](prompts.md#1-requirements-analysis)). Its analysis raised question C-2, "Must the assignee be an existing user?", because the answer decides whether WorkItems has to ask Users across the module boundary ([01-requirements-analysis.md](01-requirements-analysis.md), section 7). |
+| I decided | "yes, a work item's assignee must exist" ([prompts.md, prompt 2](prompts.md#2-answers-and-the-rule-against-abbreviations)). This became decision 1 and acceptance criterion 9 in [02-plan.md](02-plan.md): 404, and nothing is saved. |
+| How WorkItems asks Users | An in-process call through `IUsersModuleApi`, which uses only plain types ([decision record 0001](../docs/adr/0001-work-items-ask-users-in-process.md), [IUsersModuleApi.cs](../src/Modules/Users/WorkItemTracker.Users.PublicApi/IUsersModuleApi.cs)). |
+| The code | [CreateWorkItemCommandHandler.cs](../src/Modules/WorkItems/WorkItemTracker.WorkItems.Features/CreateWorkItem/CreateWorkItemCommandHandler.cs) checks `UserExistsAsync` before it creates the aggregate and returns the error `WorkItems.AssigneeNotFound` instead of throwing. |
+| The evidence | `HandleAsync_ForUnknownAssignee_ReturnsNotFoundAndSavesNothing` in [CreateWorkItemCommandHandlerTests.cs](../tests/WorkItemTracker.WorkItems.UnitTests/Features/CreateWorkItemCommandHandlerTests.cs) checks the error and that nothing was saved. `CreateWorkItem_ForUnknownAssignee_Returns404` in [CreateWorkItemEndpointTests.cs](../tests/WorkItemTracker.IntegrationTests/WorkItems/CreateWorkItemEndpointTests.cs) checks the 404 and its error code. `WorkItems_UsesNothingFromUsersExceptPublicApi` in [ModuleBoundaryTests.cs](../tests/WorkItemTracker.ArchitectureTests/ModuleBoundaryTests.cs) checks that WorkItems uses only the public interface. |
+| Run it | `dotnet test WorkItemTracker.sln`: 110 passed. The same run passes in the GitHub Actions workflow on every push. |
+
+What is not proven: the integration test checks the 404 response but does not list the work items afterward. That "nothing is saved" is checked only by the unit test, against the repository.
+
 ## Judgment in brief
 
 Claude Code wrote almost all of the code, the tests and the first drafts of these documents. I owned the decisions and the gates. **It helped most** by asking 11 questions before designing anything, by checking facts instead of assuming them (framework versions, licenses, how FastEndpoints really reports a malformed identifier), and by running reviews in agents that had not written the code. **It was wrong** in ways that compiled or passed: a test that passed for the wrong reason, a list order the in-memory database hid, a public method that skipped the domain rules, and documents that claimed more than the record showed. Five read-only reviews found 34 issues in all, none of high severity. **I overrode it** on the project layout (vertical slices), on usernames (letters a to z only, after a look-alike Cyrillic letter got through), on fixing review findings without my approval, and on a self-editing `/simplify` step in the review. **My own slip:** I gave Claude my workflow only after approving the plan, so it started coding before the architecture documents existed; I stopped it, and that is the first thing I would change ([judgment.md](judgment.md)).

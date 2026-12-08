@@ -47,7 +47,11 @@ The first commits came after step 5 (see "Differences from the plan"); after tha
 | `9dcf6d8` | README: the time spent |
 | `9b0aeb1` | Brings this table up to date after a final technical lead review |
 | `6675773` | Unit tests follow the arrange-act-assert pattern |
-| The commit after `6675773` | Folds two housekeeping commits into their neighbours and updates this table |
+| `5d2f686` | Folds two housekeeping commits into their neighbours and updates this table |
+| `61a33c1` | `docs/architecture.md`: diagrams redrawn in Mermaid |
+| `2ba6619` | After delivery: GitHub Actions workflow and `Dockerfile` (see "Differences from the plan") |
+| `1e59fd3` | `ai-journey/toolchain.md`: the software development kit line no longer names the versions on one machine |
+| `2eb2447` | `ErrorCatalogueTests` also checks error methods, such as `WorkItems.AssigneeNotFound(id)`, not only error fields |
 
 ## Acceptance criteria
 
@@ -160,3 +164,4 @@ The first attempt reported 400 for both GET requests. The cause was the AI's own
 | Step 10 | `CLAUDE.md` holds the whole project guide (about 100 lines) and `AGENTS.md` only points to it. | The human wanted `CLAUDE.md` to carry the structure, file naming, patterns and conventions, so a feature prompt only has to describe the business content. The `dotnet-agents-md-setup` skill puts the facts in `AGENTS.md`; Claude Code is the only agent used here, so one file avoids keeping two in step. |
 | Steps 2 to 8 | The `csharp-xunit`, `csharp-async` and `dotnet-best-practices` skills were not loaded, although the plan named them. This table first listed `csharp-xunit` for steps 2 to 8; a check of the session record showed it was never loaded, and the table was corrected. | The test conventions were already fixed in the plan and the specification, and the reviews checked them. Rule 1 of `dotnet-clean-code-review` covers the async points. |
 | Step 10 | Review standards (method length, parameter count, real types, async handling) were added to `docs/reviewer.md` section 9, and `CLAUDE.md` requires every review prompt to begin "Follow docs/reviewer.md exactly". A proposed `/simplify` step was not adopted. | `/simplify` changes code, which would skip the human approval gate; the reviewer loads `dotnet-clean-code-review` in review mode instead. |
+| After step 10, 7 December 2026 | A GitHub Actions workflow ([.github/workflows/ci-cd.yml](../.github/workflows/ci-cd.yml)) and a [Dockerfile](../Dockerfile) were added in commit `2ba6619`. They were not in the plan, and the brief lists continuous integration and containers as not needed. | Added after the human verification run, so they are not counted in the time box and did not change any endpoint. The workflow builds with warnings as errors and runs all 110 tests on a clean Linux machine on every push, which gives a reviewer a test receipt that does not depend on this machine. It has passed on GitHub for every commit since it was added (`2ba6619`, `1e59fd3`, `2eb2447`). |
