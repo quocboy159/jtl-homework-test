@@ -64,6 +64,7 @@ tests/WorkItemTracker.ArchitectureTests/   project references and module boundar
 ## Commands (from the repository root, no Docker needed)
 - Build: `dotnet build WorkItemTracker.sln -warnaserror`
 - All tests: `dotnet test WorkItemTracker.sln`; one project: `dotnet test tests/WorkItemTracker.Users.UnitTests`
+- Coverage gate: `bash scripts/check-coverage.sh` (all tests, fails below 80% line coverage; report in `TestResults/coverage/`)
 - Run: `dotnet run --project src/Host/WorkItemTracker.Host`, then `/swagger` or `requests/WorkItemTracker.http`. No migrations.
 
 ## Tests
@@ -75,12 +76,16 @@ tests/WorkItemTracker.ArchitectureTests/   project references and module boundar
 - Integration tests: `WebApplicationFactory<Program>`; helpers `client.CreateUserAsync(...)`, `response.ShouldBeProblemAsync(status)`,
   `problem.Errors()`. Swap time with `FakeTimeProvider` through `ConfigureTestServices`.
 - Every acceptance criterion in `docs/specification.md` section 8 names its test; a new endpoint adds rows there.
+- Line coverage of the service's own assemblies stays at 80% or more: run `bash scripts/check-coverage.sh` before
+  every commit; continuous integration runs the same script and fails below 80%. Cover new code with tests that
+  check behavior; tests written only to touch lines do not count.
 
 ## Do not
 - No MediatR, AutoMapper, FluentAssertions, Moq or NSubstitute. No mediator: endpoints inject handlers.
 - WorkItems must not reference `Users.Domain`, `Users.Infrastructure` or `Users.Features`; Domain projects never reference FastEndpoints or Entity Framework Core.
 - No business logic in endpoints or validators beyond calling the domain factories.
 - No `NoWarn`, `#pragma` or severity downgrade to get a green build.
+- Do not lower the coverage minimum, widen the exclusions in `coverage.runsettings` or add `[ExcludeFromCodeCoverage]` to pass the gate.
 
 ## Gotchas
 - FastEndpoints has its own `ICommandHandler`: alias ours at the top of the endpoint

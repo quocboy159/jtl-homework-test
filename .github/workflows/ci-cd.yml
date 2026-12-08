@@ -37,18 +37,17 @@ jobs:
       - name: Build
         run: dotnet build WorkItemTracker.sln --configuration Release --no-restore -warnaserror
 
-      - name: Test
-        run: >
-          dotnet test WorkItemTracker.sln --configuration Release --no-build
-          --logger "trx;LogFilePrefix=results"
-          --results-directory TestResults
+      # Runs every test and fails when line coverage of the service's own assemblies is below 80%.
+      # No trx logger: with a logger the test platform writes one coverage report per test project instead of one merged report.
+      - name: Test with coverage gate
+        run: bash scripts/check-coverage.sh 80 --configuration Release --no-build
 
-      - name: Upload test results
+      - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
-          path: TestResults/*.trx
+          name: coverage
+          path: TestResults/coverage/**/*.cobertura.xml
           if-no-files-found: warn
 
   docker:

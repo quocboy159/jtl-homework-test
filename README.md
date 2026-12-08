@@ -12,7 +12,7 @@ dotnet test WorkItemTracker.sln                       # unit, integration and ar
 dotnet run --project src/Host/WorkItemTracker.Host    # http://localhost:5223, Swagger at /swagger
 ```
 
-A GitHub Actions workflow ([.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)) builds and tests every push and pull request, then publishes a Docker image to the GitHub Container Registry from `master` and version tags. Locally: `docker build -t workitemtracker .` and `docker run -p 8080:8080 workitemtracker`.
+A GitHub Actions workflow ([.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)) builds and tests every push and pull request, fails when line coverage drops below 80% ([scripts/check-coverage.sh](scripts/check-coverage.sh)), then publishes a Docker image to the GitHub Container Registry from `master` and version tags. Locally: `docker build -t workitemtracker .` and `docker run -p 8080:8080 workitemtracker`.
 
 Call `POST /users`, `GET /users/{id}`, `POST /work-items` and `GET /work-items?assigneeId={id}` through Swagger or [requests/WorkItemTracker.http](requests/WorkItemTracker.http). Errors are Problem Details with a stable code such as `Users.UsernameTaken`.
 

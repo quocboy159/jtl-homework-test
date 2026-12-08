@@ -1,0 +1,531 @@
+CLAUDE AI CODING INTERVIEW PRESENTATION
+
+I am presenting the Work Item Tracker project, an AI-assisted .NET 8 application that I developed with Claude Code.
+
+The purpose of this presentation is to show not only what Claude produced, but also how I controlled, verified, reviewed, and corrected the AI-generated work.
+
+
+SECTION 1: PROJECT OVERVIEW
+
+This project is a work item tracking service built with .NET 8.
+
+It is a modular monolith with two modules: Users and Work Items.
+
+The Users module owns user accounts and usernames.
+The Work Items module owns work item data and assignment relationships.
+
+The service exposes four endpoints:
+
+1. POST /users creates a user.
+2. GET /users/{id} retrieves a user.
+3. POST /work-items creates a work item.
+4. GET /work-items?assigneeId={id} retrieves work items assigned to a user.
+
+The project uses FastEndpoints, Entity Framework Core InMemory, the shared kernel, domain-driven design, and vertical slices.
+
+The most important technical result is that the final repository passed a clean build with warnings as errors and 110 automated tests.
+
+
+SECTION 2: WHY I DID NOT SIMPLY TRUST AI
+
+I did not treat Claude as the final authority. I treated Claude as a fast implementation assistant.
+
+My workflow was:
+
+1. Claude analyzed the requirements and asked me questions.
+2. I answered the open business decisions.
+3. Claude produced a plan.
+4. I approved the architecture and specification before business code was written.
+5. Claude implemented one vertical slice at a time.
+6. I ran focused tests and the build.
+7. A separate read-only reviewer agent reviewed the changes.
+8. I read every review finding before any fix was approved.
+9. I updated the documentation and verified every endpoint manually.
+
+In this workflow, Claude could propose and implement, but I remained responsible for approval, judgment, and acceptance.
+
+Nothing moved to the next phase without my approval.
+
+
+SECTION 3: ANSWER TO "HOW WOULD YOU IMPROVE AI-GENERATED CODE?"
+
+I would improve AI-generated code through documentation, tests, independent review, automated verification, and human approval.
+
+First, I would write or approve the specification before coding.
+
+For this project, docs/specification.md defined every route, request field, response field, status code, error code, and acceptance criterion.
+
+Second, I would make every important acceptance criterion measurable.
+
+For example, the project should verify that:
+
+- A valid username returns 201.
+- A duplicate username returns 409, regardless of letter case.
+- An unknown assignee returns 404.
+- Unknown assignee data is not saved.
+- Work items are returned oldest first.
+- Items with the same creation time are ordered by identifier.
+- Malformed identifiers return 400.
+
+Third, I would run the smallest relevant tests first.
+
+For this project, I used:
+
+dotnet build WorkItemTracker.sln -warnaserror
+
+dotnet test WorkItemTracker.sln
+
+I could also run a specific test project when investigating one module.
+
+Fourth, I would use an independent reviewer session.
+
+The implementation session and the review session had separate contexts. The reviewer was read-only and compared the code with the architecture, specification, and project rules.
+
+Fifth, I would require a human to read the findings before changing code.
+
+This prevents a coding assistant from approving its own work or silently changing behavior.
+
+Finally, I would verify the application manually.
+
+In this project, I started the service and called all four endpoints, including the most important success and failure cases.
+
+My answer is therefore: AI can generate code quickly, but generated code becomes reliable only when requirements, tests, build rules, independent review, and human judgment are combined.
+
+
+SECTION 4: ANSWER TO "WHAT DID YOU ACCEPT, VERIFY, CATCH, OR HANDLE?"
+
+Claude helped me with requirements analysis, planning, code structure, test drafts, framework research, documentation, and read-only code review.
+
+However, I did not accept AI output merely because it looked correct.
+
+I personally verified:
+
+- The HTTP status code.
+- The response body.
+- The Location header.
+- Error codes and messages.
+- Module boundaries.
+- Database behavior.
+- Identifier validation.
+- Ordering behavior.
+- Test independence.
+- Documentation claims.
+- Architecture test effectiveness.
+
+An example of a mistake was username validation.
+
+Claude initially accepted usernames in letters from every alphabet. I changed the rule to only the English letters A to Z, digits, dots, underscores, and hyphens.
+
+I made this change because visually similar characters can create confusing duplicates. For example, the Cyrillic letter "a" can look different in code but similar to the Latin letter "a" in the interface.
+
+Another example was a test for the username character rule.
+
+The original test used "a!".
+
+That test failed because of length, not because of the exclamation mark.
+
+The input was changed to "bad!name", so the test correctly proved the character rule.
+
+This was a weak test because the test passed or failed for the wrong reason.
+
+Another important mistake was architecture testing.
+
+NetArchTest can pass a rule when a filter matches no type.
+
+I therefore added a guard test that proves the architecture test can detect the known dependency from Work Items to Users.
+
+This ensures that the test is genuinely checking architecture rather than passing without testing anything.
+
+I also found a manual verification problem.
+
+Claude sent valid GET requests with a JSON content type and an empty body. FastEndpoints tried to read the empty GET body, so the request appeared to fail with 400.
+
+I compared the request with and without the content type.
+
+The service was correct. The request script was wrong.
+
+This mistake was removed from the .http file and recorded in the project history.
+
+Other caught issues included:
+
+- FastEndpoints 8.3.0 uses a protected Send property, so the shared helper needed HttpResponse.SendErrorsAsync.
+- Entity Framework Core InMemory has no database tables, so the call to ToTable was removed.
+- FastEndpoints also has handler and validation types with names that conflict with the project's shared types.
+- The list query required a full order, so equal creation times are ordered by identifier.
+- An unused using rule was defined but not configured as a warning.
+
+My method for handling an AI mistake was:
+
+1. Stop and isolate the change.
+2. Identify the real failing behavior.
+3. Compare it with the specification and framework behavior.
+4. Add or correct a focused test.
+5. Apply the smallest fix.
+6. Run the relevant tests.
+7. Run the complete suite.
+8. Record the decision and result.
+
+
+SECTION 5: ANSWER TO "HOW DID AI ASSIST YOUR DEVELOPMENT WORKFLOW?"
+
+I divided the work into clear phases.
+
+Claude analyzed the requirements, while I answered the open business questions.
+
+Claude then proposed a plan and a layered architecture.
+
+I redirected the architecture toward vertical slices.
+
+In the vertical slice model, each use case has its request, validator, command or query, handler, endpoint, and response in one feature folder.
+
+The domain project remains separate and does not depend on FastEndpoints or Entity Framework Core.
+
+The final architecture used:
+
+- A Users module.
+- A Work Items module.
+- A Shared Kernel.
+- A Shared Endpoints project.
+- A Host project.
+- Domain-driven design patterns.
+- Command and query handlers.
+- A public Users API for communication between modules.
+
+I used a public IUsersModuleApi contract instead of allowing the Work Items module to access Users domain types or infrastructure.
+
+The contract uses Guid and bool values only.
+
+Work Items asks Users whether an assignee exists before saving a work item.
+
+This communication is synchronous because the creation request must fail immediately if the assignee is unknown.
+
+The modules run in the same process, so the call is an ordinary in-process method call.
+
+I also designed the read side and write side differently.
+
+Commands validate business rules, create aggregates, and save through repositories.
+
+Queries read directly from the module database context with no change tracking.
+
+Queries select only the needed columns and map rows into response records.
+
+This keeps reads simple and keeps write-side rules protected.
+
+AI also helped with the project documentation.
+
+The README explains the architecture, build commands, trade-offs, future work, and four endpoints.
+
+The ai-journey folder explains the workflow, prompts, toolchain, overrides, mistakes, and lessons.
+
+The project record in docs/progress.md tracks test results and every deviation from the plan.
+
+
+SECTION 6: ANSWER TO "WHAT WAS YOUR PERSONAL JUDGMENT?"
+
+My judgment was more important than prompt writing.
+
+For example, I decided to:
+
+- Use vertical slices instead of a traditional layered feature layout.
+- Keep MediatR out of the project.
+- Keep the Domain projects independent from the web and database frameworks.
+- Use strongly typed identifiers.
+- Use Result<T> for expected business failures.
+- Use TimeProvider instead of DateTime.UtcNow.
+- Keep the database in memory because the brief allowed it.
+- Use an in-process public API instead of creating an integration event without any consumer.
+- Keep the project without authentication or unnecessary features.
+- Require exact error codes and messages from the specification.
+- Use separate reviewers instead of asking Claude to review and approve its own code.
+
+I also had to decide when a review finding was important.
+
+The final code review found nine low-level findings.
+
+I approved fixes for four weak tests or other real issues and rejected an incorrect suggestion to remove the AggregateRoot inheritance hierarchy.
+
+The final review had no high or medium findings after the fixes.
+
+I also rejected the proposed use of /simplify.
+
+That command could change code itself, so using it after every slice would bypass the human approval gate.
+
+Instead, I used a read-only clean code review session and approved only the findings that I considered valid.
+
+
+SECTION 7: ANSWER TO "WHAT WERE THE MAIN AI MISTAKES?"
+
+The first mistake was that Claude started coding before the architecture and specification phases were complete.
+
+I stopped it and required the missing phase 2 documents.
+
+No business code continued until those documents were approved.
+
+The second mistake was that Claude proposed a layered structure for each module.
+
+I chose vertical slices instead because the project brief emphasizes use-case-focused development.
+
+The third mistake was that Claude used unsafe test assumptions.
+
+A test could pass because no type matched an architecture filter.
+
+Another test could reject an invalid username for the wrong reason.
+
+I corrected both test designs.
+
+The fourth mistake was that Claude initially overstated some project results in the documentation.
+
+For example, the documentation said "more than 110 tests" and "one commit per step."
+
+The actual project has exactly 110 tests.
+
+The actual commits followed step order, but the first commits occurred after step 5 because commit signing required a human-entered passphrase.
+
+The fifth mistake was a false alarm during manual endpoint testing.
+
+Claude believed valid GET requests were returning 400.
+
+The real cause was the request script sending a JSON content type with an empty body.
+
+I verified that the endpoint returns 200 without that header and corrected the script.
+
+These mistakes show why final approval cannot be delegated to AI.
+
+
+SECTION 8: ANSWER TO "WHAT REVIEW PROCESS DID YOU USE?"
+
+I used a read-only reviewer after each vertical slice and one final repository review.
+
+The reviewer was instructed to check:
+
+- The specification.
+- Module boundaries.
+- Domain-driven design.
+- Commands and queries.
+- Endpoint behavior.
+- Business failures.
+- Test quality.
+- Scope.
+- Package licenses.
+- C# code quality.
+- Documentation completeness.
+
+The final review was based on:
+
+- docs/plan.md
+- docs/architecture.md
+- docs/specification.md
+- docs/reviewer.md
+- The actual source code
+- The git history
+
+The project received separate review phases for:
+
+- Users.
+- Work Items.
+- Architecture.
+- Final code.
+- Documentation.
+
+The review findings were severity-ranked as high, medium, or low.
+
+I read every finding and decided whether to approve the fix.
+
+I did not allow the implementation agent to edit files during the review.
+
+
+SECTION 9: ANSWER TO "HOW DID YOU VERIFY THE PROJECT?"
+
+I used four verification methods.
+
+First, I used unit tests.
+
+The Users unit tests verified domain rules and handlers.
+
+The Work Items unit tests verified creation, lookup, assignee behavior, and list ordering.
+
+Second, I used integration tests.
+
+The integration tests started the complete application with WebApplicationFactory.
+
+They verified real endpoint status codes and response shapes.
+
+Third, I used architecture tests.
+
+They verified project references and module boundaries.
+
+They also guarded against domain projects referencing web or database frameworks.
+
+Fourth, I ran the application manually.
+
+I verified:
+
+- POST /users returns 201 and includes Location.
+- GET /users/{id} returns 200.
+- POST /work-items returns 201.
+- GET /work-items returns 200.
+- Duplicate usernames return 409.
+- Unknown users return 404.
+- Malformed identifiers return 400.
+- Missing identifiers return 400.
+- The Swagger page lists all routes.
+
+The final result was:
+
+- A clean build with warnings as errors.
+- 38 passing Users unit tests.
+- 23 passing Work Items unit tests.
+- 29 passing integration tests.
+- 20 passing architecture tests.
+- 110 passing tests in total.
+
+
+SECTION 10: ANSWER TO "WHAT ARE THE REMAINING LIMITATIONS?"
+
+The project uses an Entity Framework Core InMemory database.
+
+Therefore, the data does not survive a service restart.
+
+There is also a concurrency limitation for usernames.
+
+The in-memory database does not enforce a unique index.
+
+Two simultaneous requests could both pass the uniqueness check.
+
+In a real relational database, a unique index on the normalized username would close this gap.
+
+This limitation is intentionally documented rather than hidden.
+
+The project also does not include authentication, paging, domain events, integration events, or a mediator.
+
+These features were not requested.
+
+The architecture can evolve later.
+
+For example:
+
+- A real database can replace the InMemory provider.
+- Paging can be added if lists grow large.
+- Integration events can be added if other modules need to react.
+- A network implementation of IUsersModuleApi can replace the in-process implementation if the modules become separate services.
+
+This shows that I was using engineering judgment rather than adding features beyond the brief.
+
+
+SECTION 11: KEY SENTENCES TO ANSWER FAST
+
+1. "I used Claude as an implementation assistant, not as the final decision-maker."
+
+2. "I approved the architecture and specification before business code was written."
+
+3. "I implemented the system as one vertical slice at a time."
+
+4. "Every command and query has a clearly defined responsibility."
+
+5. "Expected failures use Result<T>; they are not hidden behind exceptions."
+
+6. "Domain value objects contain their own invariant rules."
+
+7. "The handler checks rules that require data outside a single aggregate."
+
+8. "Work Items uses Users only through IUsersModuleApi."
+
+9. "The public contract uses only Guid and bool values, so domain types do not leak across modules."
+
+10. "The query selects only needed columns and uses no change tracking."
+
+11. "Architecture tests protect the project boundaries."
+
+12. "I used independent, read-only reviews to find issues that the implementation context could miss."
+
+13. "I personally read the findings and approved each fix."
+
+14. "I proved behavior with unit tests, integration tests, architecture tests, and manual endpoint calls."
+
+15. "The project did not use MediatR, AutoMapper, commercial assertion libraries, authentication, or other features outside the brief."
+
+16. "The final build was clean with warnings as errors."
+
+17. "The final test result was 110 passing tests and zero failures."
+
+18. "The most important limitation is the in-memory database and the concurrency rule for unique usernames."
+
+19. "I would use the same workflow again: requirements, plan, specification, implementation, tests, independent review, human acceptance, and delivery verification."
+
+
+SECTION 12: ONE-MINUTE SUMMARY
+
+I completed a work item tracking service with Claude Code using a gated AI-assisted workflow.
+
+Claude helped with requirements, planning, implementation, testing, documentation, and review.
+
+I first obtained approval for the requirements and architecture.
+
+I then implemented one vertical slice at a time.
+
+The application uses a modular monolith structure with separate Users and Work Items modules.
+
+The domain, application, infrastructure, and endpoint responsibilities are separated.
+
+I used independent read-only reviews after slices and at the end of the project.
+
+I personally decided which review findings were valid.
+
+I verified the project with unit tests, integration tests, architecture tests, and manual endpoint testing.
+
+The final result was a clean warnings-as-errors build and 110 passing tests.
+
+Most importantly, I did not treat AI output as correct without evidence.
+
+
+SECTION 13: TWO-MINUTE SUMMARY
+
+I developed a Work Item Tracker using Claude Code and a gated workflow.
+
+The project is a modular monolith built with .NET 8.
+
+It has a Users module and a Work Items module.
+
+Each module follows a vertical slice structure.
+
+The domain projects enforce business rules through aggregates and value objects.
+
+The handlers implement commands and queries.
+
+The endpoints bind HTTP requests, call one handler, and translate failures into consistent Problem Details responses.
+
+The Users and Work Items modules communicate through IUsersModuleApi.
+
+This contract protects module boundaries and exposes only plain Guid values.
+
+I used Entity Framework Core InMemory, FastEndpoints, the Shared Kernel, and architecture tests.
+
+Claude assisted with requirements analysis, plans, implementation, tests, and documentation.
+
+However, I stopped it at each important gate.
+
+I approved the architecture and specification before code continued.
+
+I ran focused tests and builds after each slice.
+
+I used read-only reviewer sessions that compared the implementation with the source-of-truth documents.
+
+I found and corrected several important issues.
+
+For example, I corrected weak tests, strengthened username rules, fixed a full ordering requirement, added architecture test guards, and removed framework-dependent assumptions.
+
+I also found that a manual GET request failed only because my test script sent an inappropriate empty JSON body.
+
+The final project passed a clean build with warnings as errors and 110 tests.
+
+I verified all endpoints manually and recorded the remaining limitation of using an in-memory database.
+
+This project demonstrates that AI coding is effective when there is a clear specification, strong testing, independent review, and human judgment.
+
+
+CLOSING STATEMENT
+
+In conclusion, Claude helped me implement and document this project efficiently, but I retained responsibility for the architecture, requirements, review decisions, final verification, and acceptance.
+
+The project's strongest evidence is not only that the code works, but that the build is clean, the tests prove the acceptance criteria, the architecture rules are enforced, the review process is documented, and the remaining limitations are explicit.
+
