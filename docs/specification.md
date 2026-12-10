@@ -206,7 +206,7 @@ Each Infrastructure project keeps its migrations in `Persistence/Migrations`.
 | Package | Version | Reason |
 |---|---|---|
 | FastEndpoints, FastEndpoints.Swagger | 8.3.0 | Version 9 supports only .NET 10 and later. 8.3.0 is the newest version for .NET 8. |
-| Npgsql.EntityFrameworkCore.PostgreSQL | 8.0.11 | The PostgreSQL provider for Entity Framework Core 8 (decision record 0002). Infrastructure projects only. |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 8.0.11 | The PostgreSQL provider for Entity Framework Core 8 (decision record 0002). Infrastructure projects, with `PrivateAssets="compile"` so no other project of the service compiles against it; the integration tests reference it directly. |
 | Microsoft.EntityFrameworkCore.Design | 8.0.34 | Lets `dotnet ef` create migrations. Infrastructure projects only, as a private asset, so it does not flow to other projects. |
 | Microsoft.EntityFrameworkCore.Relational | 8.0.34 | Referenced directly by the Infrastructure projects. Npgsql 8.0.11 alone brings version 8.0.11, which would mix two patch levels of Entity Framework Core in the host. |
 | Microsoft.EntityFrameworkCore.InMemory | 8.0.34 | Unit tests only: a fresh database per handler test, with no Docker. |
@@ -285,4 +285,4 @@ Since change request CR-001, the integration tests for criteria 1 to 12 run agai
 | 18 Each module's tables and migration history are in its own schema | Integration: `Migrate_OnStartup_CreatesTablesOnlyInModuleSchemas` |
 | 19 The migrations match the model: no model change is missing a migration | Integration: `Model_ComparedWithSnapshot_HasNoChangesMissingFromMigrations`, once per database context |
 | 20 Data survives a restart of the service | Integration: `GetUser_AfterHostRestart_ReturnsSameUser` |
-| 21 Only Infrastructure projects reference Npgsql; Domain projects reference neither Entity Framework Core nor Npgsql | Architecture tests (new rows in the `ModuleBoundaryTests` table) |
+| 21 Only Infrastructure projects reference Npgsql; Domain projects reference neither Entity Framework Core nor Npgsql | Architecture: `Npgsql_IsReferencedOnlyByInfrastructureProjects` (compiled references of every project, the host included), `Domain_DoesNotDependOnWebOrDatabase` (types, now also checked against Npgsql) |

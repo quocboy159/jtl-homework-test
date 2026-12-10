@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /source
 
 # Restore first, from the project files only, so the layer is cached until a project or package changes.
-COPY Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/Shared/WorkItemTracker.SharedKernel/*.csproj src/Shared/WorkItemTracker.SharedKernel/
 COPY src/Shared/WorkItemTracker.SharedKernel.Endpoints/*.csproj src/Shared/WorkItemTracker.SharedKernel.Endpoints/
 COPY src/Modules/Users/WorkItemTracker.Users.Domain/*.csproj src/Modules/Users/WorkItemTracker.Users.Domain/

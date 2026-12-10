@@ -17,3 +17,5 @@ indent_size = 2
 [**/Migrations/*.cs]
 generated_code = true
 dotnet_analyzer_diagnostic.severity = none
+# The rule above does not override a rule set by name in [*.cs]; IDE0005 is set there, so it is turned off here by name too.
+dotnet_diagnostic.IDE0005.severity = none

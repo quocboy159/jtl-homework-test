@@ -10,7 +10,8 @@ public sealed class LayerTests
         "FastEndpoints",
         "FluentValidation",
         "Microsoft.AspNetCore",
-        "Microsoft.EntityFrameworkCore"
+        "Microsoft.EntityFrameworkCore",
+        "Npgsql"
     ];
 
     [Fact]

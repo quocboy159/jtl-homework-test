@@ -6,7 +6,7 @@ Status values: Not started, In progress, In review (findings reported, waiting f
 
 ## Latest test run
 
-After CR-001 step 14 and the fixes of review 8 (10 December 2026): build with warnings as errors is clean; Users unit tests 44 passed, WorkItems unit tests 33 passed, integration tests 37 passed (against PostgreSQL 16 in Testcontainers), architecture tests 20 passed (134 in total, 0 failed, 0 skipped). `bash scripts/check-coverage.sh`: line coverage 93.6% (748 of 799 lines), minimum 80%. Docker must be running.
+After the review 9 fixes of CR-001 step 15 (10 December 2026), on the .NET 8 software development kit (8.0.428, pinned by `global.json`): build with warnings as errors is clean; `docker build .` passes; Users unit tests 44 passed, WorkItems unit tests 33 passed, integration tests 37 passed (against PostgreSQL 16 in Testcontainers), architecture tests 21 passed (135 in total, 0 failed, 0 skipped). `bash scripts/check-coverage.sh`: line coverage 93.6% (748 of 799 lines), minimum 80%. Docker must be running.
 
 ## Steps
 
@@ -33,8 +33,9 @@ After CR-001 step 14 and the fixes of review 8 (10 December 2026): build with wa
 | 11 | Packages, `docker-compose.yml`, `dotnet-ef` local tool, connection string, module registration that requires it | Done; committed in `c975785` | `dotnet-central-package-management` | 118 passed; coverage 92.5%; compose database healthy (PostgreSQL 16.16); service started with the connection string and answered `POST /users` with 201; without it, startup stops with "The Users module needs the connection string 'ConnectionStrings:WorkItemTracker'." | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
 | 12 | Users persistence on PostgreSQL, startup migration, error 23505 translation; the integration test fixture | Done; committed in `c975785` | `dotnet-skills:efcore-patterns` | 121 passed; coverage 88.3%; criteria 1 to 6 and 17 pass. Service run against the compose database: 201, then 409 for the same name in upper case; schema `users` holds `users` and `__EFMigrationsHistory`, with index `ux_users_normalized_username` | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
 | 13 | WorkItems persistence on PostgreSQL, creation time cut to whole microseconds, startup migration | Done; committed in `ea6c0b7` | `ddd`, `dotnet-skills:efcore-patterns` | 129 passed; coverage 85.2%; criteria 7 to 12 pass. Service run against the compose database: create user, create work item, list returns it; schemas `users` and `work_items` each hold their table and migration history, with index `ix_work_items_assignee_id_created_at_utc_id` | Review 7: 0 high, 1 medium, 1 low, both fixed. Security review: no findings |
-| 14 | Tests for simultaneous creates, module schemas, migrations against the model and a restart (criteria 16, 18, 19, 20) | Done; not committed | none (the fixture and its skill were done in step 12) | 134 passed; coverage 93.6%; criteria 16, 18, 19 and 20 pass | Review 8: 0 high, 1 medium, 4 low, all fixed. Security review: no findings |
-| 15 and 16 | See `docs/plan.md` section 5.1 | Not started | | | |
+| 14 | Tests for simultaneous creates, module schemas, migrations against the model and a restart (criteria 16, 18, 19, 20) | Done; committed in `b562c56` | none (the fixture and its skill were done in step 12) | 134 passed; coverage 93.6%; criteria 16, 18, 19 and 20 pass | Review 8: 0 high, 1 medium, 4 low, all fixed. Security review: no findings |
+| 15 | Architecture test for Npgsql references (criterion 21); continuous integration check | Review fixes done; not committed. Workflow run 48475547792 (manual, step 14 code) was red: the image build failed. Green is still to be shown by a new manual run after the commit | none | 135 passed; coverage 93.6%; criterion 21 passes; local `docker build` passes | Review 9: 1 high, 2 medium, 2 low, all fixed. Security review: no findings |
+| 16 | See `docs/plan.md` section 5.1 | Not started | | | |
 
 What step 11 changed:
 - `Directory.Packages.props`: `Npgsql.EntityFrameworkCore.PostgreSQL` 8.0.11, `Microsoft.EntityFrameworkCore.Design` 8.0.34, `Microsoft.EntityFrameworkCore.Relational` 8.0.34, `Testcontainers.PostgreSql` 4.17.0 (version only in step 11; the integration tests reference it since step 12, see below).
@@ -72,6 +73,14 @@ What step 14 changed (tests only, no production code):
 - Both model snapshots are now covered by tests, which raised line coverage from 85.2% to 93.6%.
 - After review 8: the test connection string caps each host at 10 pooled connections (`PostgreSqlServer.MaxConnectionsPerHost`). Without the cap, the concurrency test opened about 40 new connections at once through Docker's port proxy and sometimes failed to connect on Windows (`SocketException` 10048), which turned a 409 into a 500. With the cap it passed 30 runs in a row, and every pair now reaches the unique index: each of 5 logged runs showed 20 inserts rejected by `ux_users_normalized_username`.
 
+What step 15 changed (tests and documents only):
+- `ProjectReferenceTests.Npgsql_IsReferencedOnlyByInfrastructureProjects` (criterion 21) reads the compiled references of every project, the host included, and expects exactly the two Infrastructure projects to reference an `Npgsql` assembly. Expecting exactly two also guards the test itself: it fails if the references stop being visible. With a real Npgsql use added to `Users.Features` for a moment, it failed and named that project; the file was then restored.
+- A first probe, `_ = typeof(Npgsql.NpgsqlConnection)`, did not fail the test: the compiler dropped the expression, so no reference was kept. Such code creates no dependency at run time either, so the test is right to pass it.
+- `LayerTests` also forbids `Npgsql` types in the Domain projects and the shared kernel, next to Entity Framework Core.
+- Specification section 8, row 21, now names these tests instead of "new rows in the `ModuleBoundaryTests` table".
+- The test job runs on `ubuntu-latest`, which has Docker, and `scripts/check-coverage.sh` runs every test, the Testcontainers tests included. The workflow runs on a push to master, a pull request to master or a manual start, not on a push to this branch; a green run is shown by a manual start or a pull request.
+- After review 9: `global.json` pins the 8.0 software development kit (any 8.0 feature band), which the workflow (`global-json-file`) and the Dockerfile also use; `.editorconfig` turns IDE0005 off by name for generated migrations; the Npgsql package is `PrivateAssets="compile"` in both Infrastructure projects, and the integration tests reference it directly; the image is pushed only from master and version tags.
+
 ## Commits
 
 The first commits came after step 5 (see "Differences from the plan"); after that, each step or each round of review fixes has its own commit.
@@ -101,6 +110,7 @@ The first commits came after step 5 (see "Differences from the plan"); after tha
 | `2eb2447` | `ErrorCatalogueTests` also checks error methods, such as `WorkItems.AssigneeNotFound(id)`, not only error fields |
 | `c975785` | CR-001: decision record 0002, specification and plan; steps 11 and 12 with the fixes from review 6 |
 | `ea6c0b7` | CR-001 step 13, with the fixes from review 7 |
+| `b562c56` | CR-001 step 14, with the fixes from review 8 |
 
 ## Acceptance criteria
 
@@ -126,7 +136,7 @@ The first commits came after step 5 (see "Differences from the plan"); after tha
 | 18 Each module's tables and migration history are in its own schema | Passing | `Migrate_OnStartup_CreatesTablesOnlyInModuleSchemas` (PostgreSQL) |
 | 19 The migrations match the model | Passing | `Model_ComparedWithSnapshot_HasNoChangesMissingFromMigrations`, once per database context |
 | 20 Data survives a restart of the service | Passing | `GetUser_AfterHostRestart_ReturnsSameUser` (PostgreSQL) |
-| 21 Only Infrastructure projects reference Npgsql | Not started (step 15) | Architecture tests |
+| 21 Only Infrastructure projects reference Npgsql | Passing | `Npgsql_IsReferencedOnlyByInfrastructureProjects`, `Domain_DoesNotDependOnWebOrDatabase` |
 
 ## Review 1: Users module (steps 2 to 4)
 
@@ -253,6 +263,22 @@ After the fixes: build with warnings as errors is clean (one retry: the first at
 
 `/security-review` of step 14 found no vulnerability; no candidate reached confidence 8. The one raw SQL query is a constant string that reads `information_schema` in a test database, and the rest is test-only code.
 
+## Review 9: CR-001 step 15
+
+A separate session ran the read-only review (prompt beginning "Follow docs/reviewer.md exactly") with the `dotnet-clean-code-review` skill. It rebuilt with warnings as errors, ran the architecture tests (21 passed) and read the logs of workflow run 48475547792, which the AI started by hand on this branch at `b562c56` (step 14) after pushing it. In that run the build and test job passed (37 integration tests against Testcontainers on Linux, coverage 93.1% in Release) and the image job failed. The human read the findings and asked for all of them to be fixed.
+
+| Number | Severity | Finding | Decision | Result |
+|---|---|---|---|---|
+| 9.1 | High | The image build failed: `dotnet publish` in the Dockerfile reported IDE0005 on the generated `using System;` in both migrations. `IDE0005 = warning` in `[*.cs]` names the rule, so it wins over the general `dotnet_analyzer_diagnostic.severity = none` of the `Migrations` section. | Fix in `.editorconfig` (the human's choice over editing the migrations) | The `Migrations` section turns IDE0005 off by name. With the line removed for one build, the .NET 8 build failed with the same two errors; with it, `docker build .` passes. |
+| 9.2 | Medium | No `global.json`: local builds and the test job used the .NET 10 software development kit, the image used 8.0, so only the image build saw error 9.1. | Fix | `global.json` pins 8.0 (roll forward to the newest 8.0 feature band); the workflow reads it and the Dockerfile copies it. The 8.0.428 kit was installed on this machine. `CLAUDE.md` changes in step 16. |
+| 9.3 | Medium | This file said a push would run the workflow and that continuous integration needed no change. | Fix | Corrected in the step 15 block and the steps table. |
+| 9.4 | Low | Npgsql used only at compile time (a constant such as `PostgresErrorCodes.UniqueViolation`) compiled in Features and left no reference for the architecture test to see. | Fix | `PrivateAssets="compile"` on the Npgsql package in both Infrastructure projects; the integration tests reference it directly. A probe with that constant in `Users.Features` then failed to build (CS0103) and was removed. |
+| 9.5 | Low | A manual run on a feature branch would push an image to the GitHub container registry. | Fix | Login and push only on master and version tags. |
+
+After the fixes: build with warnings as errors is clean on the .NET 8 kit; `docker build .` passes; 135 tests passed; line coverage 93.6% (748 of 799 lines).
+
+`/security-review` of step 15 found no vulnerability.
+
 ## Differences from the plan
 
 | When | Difference | Reason |
@@ -280,3 +306,5 @@ After the fixes: build with warnings as errors is clean (one retry: the first at
 | CR-001 step 12 | The skill `dotnet-skills:efcore-patterns` advises a dedicated migration service instead of migrating at startup. Not followed. | Decision record 0002, approved by the human, chose startup migration for one instance and lists the move to a separate step under "Revisit when". |
 | CR-001 step 12 | `IUserRepository.AddAsync` now returns `Result<User>` instead of `Task`. | The repository is the only place that can see error 23505, and business failures are `Error` values, not exceptions (`CLAUDE.md`). |
 | CR-001 step 12 | `dotnet test` and `scripts/check-coverage.sh` now fail without Docker. On 10 December Docker Desktop was not running and every integration test failed with `DockerUnavailableException`; the AI started Docker Desktop and the run passed. | Expected since decision record 0002. `CLAUDE.md` still says "no Docker needed"; that changes in step 16. |
+| CR-001 step 15 | The branch was pushed before step 15 was committed, and workflow run 48475547792 was started by hand on the step 14 commit. | The human asked to review and push; the run showed the image build failure (review 9.1) that local builds on the .NET 10 kit could not see. |
+| CR-001 step 15 | Files outside the plan for step 15 changed: `global.json` (new), `.editorconfig`, `Dockerfile`, `.github/workflows/ci-cd.yml` and three project files. | Fixes for review 9, approved by the human. |

@@ -44,4 +44,20 @@ public sealed class ProjectReferenceTests
         // Assert
         ownReferences.Except(allowed).ShouldBeEmpty($"{project} references a project it must not use.");
     }
+
+    [Fact]
+    public void Npgsql_IsReferencedOnlyByInfrastructureProjects()
+    {
+        // Arrange: every project of the service, the host included.
+        var projects = AllowedReferences.Select(row => (string)row[0]!).Append("WorkItemTracker.Host");
+
+        // Act
+        var referencingNpgsql = projects
+            .Where(project => Assembly.Load(project).GetReferencedAssemblies()
+                .Any(reference => reference.Name!.StartsWith("Npgsql", StringComparison.Ordinal)))
+            .Order(StringComparer.Ordinal);
+
+        // Assert: exactly these two, so the test also fails if the tool stops seeing the references at all.
+        referencingNpgsql.ShouldBe(["WorkItemTracker.Users.Infrastructure", "WorkItemTracker.WorkItems.Infrastructure"]);
+    }
 }
