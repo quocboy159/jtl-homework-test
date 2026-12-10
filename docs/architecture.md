@@ -56,12 +56,12 @@ Arrows point from a project to the project it references. The only arrow that cr
 
 | Rule | Why |
 |---|---|
-| Each module has its own database context and its own in-memory database. | A module cannot read or change another module's data, even by accident. |
+| Each module has its own database context, its own PostgreSQL schema (`users`, `work_items`) and its own migrations. There is no foreign key between the schemas. | A module cannot read or change another module's data, even by accident, and a module could move to its own database by changing its connection string. |
 | WorkItems uses Users only through `Users.PublicApi`. | The contract between the modules is one small interface. Users can change its internals freely. |
 | The implementation of `IUsersModuleApi` is `internal sealed` in `Users.Features`. | Other modules cannot reach the implementation, only the contract. |
 | Users knows nothing about WorkItems. | Dependencies go one way only, so there is no cycle. |
 | WorkItems keeps its own word for a user: `AssigneeId`. It does not reuse `UserId`. | Each module speaks its own language. A user identifier only crosses the boundary as a plain `Guid`. |
-| Domain projects reference only `SharedKernel`. | Business rules can be tested without the web or a database. |
+| Domain projects reference only `SharedKernel`; only Infrastructure projects use Npgsql. | Business rules can be tested without the web or a database. |
 
 Architecture tests check every rule in this table that can be checked automatically.
 
@@ -77,12 +77,12 @@ Creating a work item must fail at once if the assignee does not exist (decision 
 | `UserId` | Value object (strongly typed identifier) | Wraps a `Guid`. Cannot be confused with a `WorkItemId` at compile time. |
 | `Username` | Value object | Created only through `Username.Create(string)`, which returns success or a validation error. Trimmed. Not empty. 3 to 32 characters. Only the English letters a to z (in either case), digits, `.`, `_` and `-`. Keeps `Value` as written and `NormalizedValue` in lowercase for comparisons. Two usernames are equal when their normalized values are equal. |
 
-**Rule that the aggregate cannot check alone:** a username must be unique. A single `User` cannot know about all other users, so the `CreateUser` command handler checks it with `IUserRepository.IsUsernameTakenAsync` before it creates the user. The in-memory database does not enforce unique indexes, so two requests at the same moment could both pass the check. With a real database, a unique index on the normalized username closes that gap. The README lists this as a trade-off.
+**Rule that the aggregate cannot check alone:** a username must be unique. A single `User` cannot know about all other users, so the `CreateUser` command handler checks it with `IUserRepository.IsUsernameTakenAsync` before it creates the user. Two requests at the same moment could both pass that check, so the unique index `ux_users_normalized_username` decides: `UserRepository.AddAsync` turns the PostgreSQL unique violation (error 23505) on that index into the same `Users.UsernameTaken` error ([docs/adr/0002](adr/0002-postgresql-with-a-schema-per-module.md)).
 
 ### WorkItems module
 | Type | Kind | Rules (invariants) |
 |---|---|---|
-| `WorkItem` | Aggregate root | Has an identifier, a name, an assignee and a creation time. Created only through `WorkItem.Create(WorkItemName, AssigneeId, DateTimeOffset)`. No public setters. |
+| `WorkItem` | Aggregate root | Has an identifier, a name, an assignee and a creation time. Created only through `WorkItem.Create(WorkItemName, AssigneeId, DateTimeOffset)`, which keeps the creation time in whole microseconds, the precision PostgreSQL stores. No public setters. |
 | `WorkItemId` | Value object (strongly typed identifier) | Wraps a `Guid`. |
 | `WorkItemName` | Value object | Created only through `WorkItemName.Create(string)`. Trimmed. Not empty. At most 200 characters. |
 | `AssigneeId` | Value object | Wraps a `Guid`. Cannot be empty. |
@@ -124,13 +124,14 @@ Each endpoint receives its one handler through the constructor. A mediator that 
 
 | Interface (in Domain) | Implementation (in Infrastructure) | Methods |
 |---|---|---|
-| `IUserRepository` | `UserRepository` over `UsersDbContext` | `AddAsync(User)`, `IsUsernameTakenAsync(Username)` |
+| `IUserRepository` | `UserRepository` over `UsersDbContext` | `AddAsync(User)` (returns `Result<User>`), `IsUsernameTakenAsync(Username)` |
 | `IWorkItemRepository` | `WorkItemRepository` over `WorkItemsDbContext` | `AddAsync(WorkItem)` |
 
 - Repositories exist only for the write side, and they hold only the methods the commands need.
 - `AddAsync` also saves the changes, because each command changes exactly one aggregate. A separate unit of work would be added once a command changes more than one aggregate.
 - Entity Framework Core value converters store the strongly typed identifiers and value objects as plain columns.
-- Each module registers its database context with its own in-memory database name (`users` and `work-items`).
+- Each module registers its database context for PostgreSQL with the connection string `ConnectionStrings:WorkItemTracker`, a default schema (`users`, `work_items`) and its migrations history table in that schema. Tables, columns and indexes have snake-case names.
+- Migrations live in each Infrastructure project under `Persistence/Migrations`. The host applies them at startup through `MigrateUsersModuleAsync` and `MigrateWorkItemsModuleAsync`, which is safe for one instance only.
 
 ## 6. The contract between modules
 
@@ -156,5 +157,4 @@ Only code that every module needs, and that has no business meaning, goes here: 
 | Domain events and integration events | Nothing reacts to a change yet. | Another module needs to react to a user or work item being created. |
 | A mediator library and a pipeline | Four use cases do not need one. | Several cross-cutting concerns appear. |
 | A unit of work | Each command changes one aggregate. | A command changes more than one aggregate. |
-| A real database | The brief allows an in-memory database. | Data must survive a restart, or uniqueness must be guaranteed under concurrent requests. |
 | Paging | The brief asks for all work items. | Lists grow large. |

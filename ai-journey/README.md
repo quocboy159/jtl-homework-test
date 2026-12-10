@@ -19,7 +19,7 @@ What is not proven: the integration test checks the 404 response but does not li
 
 ## Judgment in brief
 
-Claude Code wrote almost all of the code, the tests and the first drafts of these documents. I owned the decisions and the gates. **It helped most** by asking 11 questions before designing anything, by checking facts instead of assuming them (framework versions, licenses, how FastEndpoints really reports a malformed identifier), and by running reviews in agents that had not written the code. **It was wrong** in ways that compiled or passed: a test that passed for the wrong reason, a list order the in-memory database hid, a public method that skipped the domain rules, and documents that claimed more than the record showed. Five read-only reviews found 34 issues in all, none of high severity. **I overrode it** on the project layout (vertical slices), on usernames (letters a to z only, after a look-alike Cyrillic letter got through), on fixing review findings without my approval, and on a self-editing `/simplify` step in the review. **My own slip:** I gave Claude my workflow only after approving the plan, so it started coding before the architecture documents existed; I stopped it, and that is the first thing I would change ([judgment.md](judgment.md)).
+Claude Code wrote almost all of the code, the tests and the first drafts of these documents. I owned the decisions and the gates. **It helped most** by asking 11 questions before designing anything, by checking facts instead of assuming them (framework versions, licenses, how FastEndpoints really reports a malformed identifier), and by running reviews in agents that had not written the code. **It was wrong** in ways that compiled or passed: a test that passed for the wrong reason, a list order the in-memory database hid, a public method that skipped the domain rules, and documents that claimed more than the record showed. At submission, five read-only reviews had found 34 issues in all, none of high severity. **I overrode it** on the project layout (vertical slices), on usernames (letters a to z only, after a look-alike Cyrillic letter got through), on fixing review findings without my approval, and on a self-editing `/simplify` step in the review. **My own slip:** I gave Claude my workflow only after approving the plan, so it started coding before the architecture documents existed; I stopped it, and that is the first thing I would change ([judgment.md](judgment.md)).
 
 | Part | File |
 |---|---|
@@ -40,6 +40,7 @@ I ran a gated five-phase workflow with Claude Code: Claude proposes, I decide at
 
 ## Results
 
-- 15 acceptance criteria: 13 are covered by tests; 14 and 15 (this folder and the README) are checked by a human.
-- 110 unit, integration and architecture tests, run with one command and no Docker.
+- At submission, 15 acceptance criteria: 13 are covered by tests; 14 and 15 (this folder and the README) are checked by a human.
+- 110 unit, integration and architecture tests at submission, run with one command and no Docker.
+- Change request CR-001, after submission, moved the data from the in-memory database to PostgreSQL ([docs/adr/0002](../docs/adr/0002-postgresql-with-a-schema-per-module.md)): six more acceptance criteria (16 to 21), 135 tests, and the integration tests now need Docker. It went through the same gates: documents approved first, one step at a time, a read-only review and a security review after each (reviews 6 to 10, one of them with a high finding: an image build that only the .NET 8 kit caught).
 - The git history follows the order of the steps. The first commits came after step 5, because commit signing needed a passphrase the AI could not type; after that, each step or round of review fixes has its own commit.

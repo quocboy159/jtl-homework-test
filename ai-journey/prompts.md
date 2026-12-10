@@ -280,3 +280,25 @@ where is simplify skill? it it make sense to add for review? the TypeScript  is 
 ## Phase 5: delivery
 
 I run the service and the `.http` file myself, check the acceptance criteria in [docs/progress.md](../docs/progress.md), and read this folder until I can explain every line aloud.
+
+## Phase 6: change request CR-001, PostgreSQL
+
+### 14. The change request, documents only
+
+**Why:** to replace the in-memory database without breaking the gates the original work used.
+
+```text
+CR-001: replace EF Core InMemory with PostgreSQL. Follow CLAUDE.md. Docs only, no code. Decisions: Npgsql 8.x, one database, one schema per module (users, work_items), migrations per DbContext. Unique index on normalized username; duplicate (23505) returns existing Users.UsernameTaken 409. API, routes and error codes unchanged. Unit tests stay InMemory; integration tests use Testcontainers PostgreSQL. Coverage stays 80%. Write docs/adr/0002, update docs/specification.md (acceptance criteria) and docs/plan.md (slices). If anything is unclear, ask me. Then stop for my approval.
+```
+
+**Result:** in plan mode Claude asked four questions: when migrations run (at startup), how to run PostgreSQL locally (`docker-compose.yml`), how the tests share containers (one per run, a database per test class), and when the other documents change (in the last slice). Decision record [0002](../docs/adr/0002-postgresql-with-a-schema-per-module.md), six new acceptance criteria and steps 11 to 16 were approved before any code.
+
+### 15. One step at a time
+
+The template I used for each step, with N set to the step number:
+
+```text
+Implement CR-001 slice N from docs/plan.md. Follow CLAUDE.md. Only this slice. Done = build -warnaserror, all tests, and scripts/check-coverage.sh pass. No NoWarn, skipped tests or coverage tricks. Update docs/progress.md. Do not commit.
+```
+
+**Result:** each step ended with a read-only review and a security review; I read the findings before any fix and said when to commit. Two findings needed my choice: a flaky concurrency test (I chose a connection pool limit over fewer parallel requests), and an analyzer error in the generated migrations that only the .NET 8 Docker build saw (I chose turning the rule off for generated migrations by name over editing them, and a `global.json` pin). Every review and decision is in [docs/progress.md](../docs/progress.md).

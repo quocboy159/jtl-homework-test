@@ -73,7 +73,7 @@ What worked stays; the slips above move to the start.
 
 ## Remaining limits
 
-- Usernames are unique only as far as the in-memory database allows. Two simultaneous requests could both pass the check. The unique index is already configured for a relational database.
+- At submission, usernames were unique only as far as the in-memory database allowed: two simultaneous requests could both pass the check. Change request CR-001 closed this: PostgreSQL enforces the unique index, and a test sends twenty usernames, each twice at once in two letter cases, and expects one 201 and one 409 for each. CR-001 also showed one more limit of local checks: the build passed on this machine's .NET 10 kit and failed in the .NET 8 Docker image, so `global.json` now pins the .NET 8 kit everywhere.
 - After the human verification run I added a GitHub Actions workflow and a `Dockerfile`, which the brief lists as not needed. They change no endpoint; the workflow reruns the build and all tests on a clean machine. Recorded as a difference from the plan in [docs/progress.md](../docs/progress.md#differences-from-the-plan).
 - On 8 December 2026 I added a coverage gate: continuous integration fails below 80% line coverage of the service's own assemblies, and `CLAUDE.md` tells agents to run the same script before committing. It is a guard against future changes that arrive without tests, not a goal; the brief values a few meaningful tests over a coverage number. Claude's first filter matched every library in the test folders, which made coverage read 10.7%; checking which assemblies the report listed exposed it, and the filter now matches the file name only.
 - Claude drafted the README and this folder from the session record; I checked the facts and the wording before submitting.
