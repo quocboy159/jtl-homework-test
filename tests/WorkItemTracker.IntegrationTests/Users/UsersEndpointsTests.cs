@@ -78,6 +78,51 @@ public sealed class UsersEndpointsTests(WorkItemTrackerFactory factory)
     }
 
     [Fact]
+    public async Task CreateUser_WhenSameUsernameSentConcurrently_ReturnsOneCreatedAndOneConflict()
+    {
+        // Arrange: many pairs, so that in some of them both requests pass the handler's check before either saves.
+        var pairs = Enumerable.Range(0, 20).Select(index => (First: $"race.{index}", Second: $"RACE.{index}")).ToList();
+
+        // Act
+        var responses = await Task.WhenAll(pairs.Select(pair => Task.WhenAll(
+            _client.PostAsJsonAsync("/users", new { username = pair.First }),
+            _client.PostAsJsonAsync("/users", new { username = pair.Second }))));
+
+        // Assert
+        foreach (var pair in responses)
+        {
+            pair.Select(response => response.StatusCode).Order().ShouldBe([HttpStatusCode.Created, HttpStatusCode.Conflict]);
+            var problem = await pair.Single(response => response.StatusCode == HttpStatusCode.Conflict)
+                .ShouldBeProblemAsync(HttpStatusCode.Conflict);
+            problem.Errors().ShouldContain(("generalErrors", "Users.UsernameTaken"));
+        }
+    }
+
+    [Fact]
+    public async Task GetUser_AfterHostRestart_ReturnsSameUser()
+    {
+        // Arrange: one host creates the user and stops; a new host starts on the same database.
+        UserBody? created;
+        await using (var firstHost = factory.WithWebHostBuilder(_ => { }))
+        {
+            var createResponse = await firstHost.CreateClient().PostAsJsonAsync("/users", new { username = "Survives.Restart" });
+            createResponse.EnsureSuccessStatusCode();
+            created = await createResponse.Content.ReadFromJsonAsync<UserBody>();
+        }
+
+        created.ShouldNotBeNull();
+        await using var secondHost = factory.WithWebHostBuilder(_ => { });
+
+        // Act
+        var response = await secondHost.CreateClient().GetAsync($"/users/{created.Id}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var user = await response.Content.ReadFromJsonAsync<UserBody>();
+        user.ShouldBe(created);
+    }
+
+    [Fact]
     public async Task GetUser_AfterCreate_ReturnsSameUser()
     {
         // Arrange

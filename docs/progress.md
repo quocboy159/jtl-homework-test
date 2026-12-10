@@ -6,7 +6,7 @@ Status values: Not started, In progress, In review (findings reported, waiting f
 
 ## Latest test run
 
-After CR-001 step 13 and the fixes of review 7 (10 December 2026): build with warnings as errors is clean; Users unit tests 44 passed, WorkItems unit tests 33 passed, integration tests 32 passed (against PostgreSQL 16 in Testcontainers), architecture tests 20 passed (129 in total, 0 failed, 0 skipped). `bash scripts/check-coverage.sh`: line coverage 85.2% (681 of 799 lines), minimum 80%. Docker must be running.
+After CR-001 step 14 and the fixes of review 8 (10 December 2026): build with warnings as errors is clean; Users unit tests 44 passed, WorkItems unit tests 33 passed, integration tests 37 passed (against PostgreSQL 16 in Testcontainers), architecture tests 20 passed (134 in total, 0 failed, 0 skipped). `bash scripts/check-coverage.sh`: line coverage 93.6% (748 of 799 lines), minimum 80%. Docker must be running.
 
 ## Steps
 
@@ -30,10 +30,11 @@ After CR-001 step 13 and the fixes of review 7 (10 December 2026): build with wa
 | Step | Work | Status | Skills used | Tests | Review |
 |---|---|---|---|---|---|
 | CR-001 documents | Decision record 0002, specification, plan | Done (approved by the human) | none | none | Human review |
-| 11 | Packages, `docker-compose.yml`, `dotnet-ef` local tool, connection string, module registration that requires it | Done; not committed | `dotnet-central-package-management` | 118 passed; coverage 92.5%; compose database healthy (PostgreSQL 16.16); service started with the connection string and answered `POST /users` with 201; without it, startup stops with "The Users module needs the connection string 'ConnectionStrings:WorkItemTracker'." | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
-| 12 | Users persistence on PostgreSQL, startup migration, error 23505 translation; the integration test fixture | Done; not committed | `dotnet-skills:efcore-patterns` | 121 passed; coverage 88.3%; criteria 1 to 6 and 17 pass. Service run against the compose database: 201, then 409 for the same name in upper case; schema `users` holds `users` and `__EFMigrationsHistory`, with index `ux_users_normalized_username` | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
-| 13 | WorkItems persistence on PostgreSQL, creation time cut to whole microseconds, startup migration | Done; not committed | `ddd`, `dotnet-skills:efcore-patterns` | 129 passed; coverage 85.2%; criteria 7 to 12 pass. Service run against the compose database: create user, create work item, list returns it; schemas `users` and `work_items` each hold their table and migration history, with index `ix_work_items_assignee_id_created_at_utc_id` | Review 7: 0 high, 1 medium, 1 low, both fixed. Security review: no findings |
-| 14 to 16 | See `docs/plan.md` section 5.1 | Not started | | | |
+| 11 | Packages, `docker-compose.yml`, `dotnet-ef` local tool, connection string, module registration that requires it | Done; committed in `c975785` | `dotnet-central-package-management` | 118 passed; coverage 92.5%; compose database healthy (PostgreSQL 16.16); service started with the connection string and answered `POST /users` with 201; without it, startup stops with "The Users module needs the connection string 'ConnectionStrings:WorkItemTracker'." | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
+| 12 | Users persistence on PostgreSQL, startup migration, error 23505 translation; the integration test fixture | Done; committed in `c975785` | `dotnet-skills:efcore-patterns` | 121 passed; coverage 88.3%; criteria 1 to 6 and 17 pass. Service run against the compose database: 201, then 409 for the same name in upper case; schema `users` holds `users` and `__EFMigrationsHistory`, with index `ux_users_normalized_username` | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
+| 13 | WorkItems persistence on PostgreSQL, creation time cut to whole microseconds, startup migration | Done; committed in `ea6c0b7` | `ddd`, `dotnet-skills:efcore-patterns` | 129 passed; coverage 85.2%; criteria 7 to 12 pass. Service run against the compose database: create user, create work item, list returns it; schemas `users` and `work_items` each hold their table and migration history, with index `ix_work_items_assignee_id_created_at_utc_id` | Review 7: 0 high, 1 medium, 1 low, both fixed. Security review: no findings |
+| 14 | Tests for simultaneous creates, module schemas, migrations against the model and a restart (criteria 16, 18, 19, 20) | Done; not committed | none (the fixture and its skill were done in step 12) | 134 passed; coverage 93.6%; criteria 16, 18, 19 and 20 pass | Review 8: 0 high, 1 medium, 4 low, all fixed. Security review: no findings |
+| 15 and 16 | See `docs/plan.md` section 5.1 | Not started | | | |
 
 What step 11 changed:
 - `Directory.Packages.props`: `Npgsql.EntityFrameworkCore.PostgreSQL` 8.0.11, `Microsoft.EntityFrameworkCore.Design` 8.0.34, `Microsoft.EntityFrameworkCore.Relational` 8.0.34, `Testcontainers.PostgreSql` 4.17.0 (version only in step 11; the integration tests reference it since step 12, see below).
@@ -63,6 +64,14 @@ What step 13 changed:
 - Not covered by a test yet: the generated `WorkItemsDbContextModelSnapshot` (step 14, criterion 19) and the migration's `Down` method.
 - Items created at the same instant are ordered by `id` in both the in-memory unit tests and PostgreSQL: .NET 8 compares a `Guid` in the same order as PostgreSQL compares a `uuid`. `ListWorkItems_WithSameCreationTime_OrdersByIdentifier` (added after review 7) checks this against PostgreSQL. A first version of this note said the two could differ; review 7 found that was wrong.
 
+What step 14 changed (tests only, no production code):
+- `CreateUser_WhenSameUsernameSentConcurrently_ReturnsOneCreatedAndOneConflict` (criterion 16) sends 20 pairs of requests at once, each pair the same username in two letter cases, and expects exactly one 201 and one 409 `Users.UsernameTaken` per pair. The service log showed inserts rejected by the unique index, so real races happen in the run. With the translation of error 23505 switched off, the test failed with a 201 and a 500 in one pair.
+- `GetUser_AfterHostRestart_ReturnsSameUser` (criterion 20): one host creates a user and is disposed; a second host on the same database migrates again (nothing to do) and returns the same user.
+- `Persistence/MigrationTests`: `Migrate_OnStartup_CreatesTablesOnlyInModuleSchemas` (criterion 18) lists every table outside the system schemas and expects exactly `users.__EFMigrationsHistory`, `users.users`, `work_items.__EFMigrationsHistory` and `work_items.work_items`, so nothing lands in `public`. `Model_ComparedWithSnapshot_HasNoChangesMissingFromMigrations` (criterion 19) compares each database context's model with its migration snapshot through `IMigrationsModelDiffer`, the Entity Framework Core 8 way (version 9 adds `HasPendingModelChanges`). Renaming a WorkItems column without a migration made it fail for `WorkItemsDbContext` only.
+- Both checks against broken code were made on a temporary copy of the file, which was then restored; `git diff` showed no change afterwards.
+- Both model snapshots are now covered by tests, which raised line coverage from 85.2% to 93.6%.
+- After review 8: the test connection string caps each host at 10 pooled connections (`PostgreSqlServer.MaxConnectionsPerHost`). Without the cap, the concurrency test opened about 40 new connections at once through Docker's port proxy and sometimes failed to connect on Windows (`SocketException` 10048), which turned a 409 into a 500. With the cap it passed 30 runs in a row, and every pair now reaches the unique index: each of 5 logged runs showed 20 inserts rejected by `ux_users_normalized_username`.
+
 ## Commits
 
 The first commits came after step 5 (see "Differences from the plan"); after that, each step or each round of review fixes has its own commit.
@@ -91,6 +100,7 @@ The first commits came after step 5 (see "Differences from the plan"); after tha
 | `1e59fd3` | `ai-journey/toolchain.md`: the software development kit line no longer names the versions on one machine |
 | `2eb2447` | `ErrorCatalogueTests` also checks error methods, such as `WorkItems.AssigneeNotFound(id)`, not only error fields |
 | `c975785` | CR-001: decision record 0002, specification and plan; steps 11 and 12 with the fixes from review 6 |
+| `ea6c0b7` | CR-001 step 13, with the fixes from review 7 |
 
 ## Acceptance criteria
 
@@ -111,6 +121,12 @@ The first commits came after step 5 (see "Differences from the plan"); after tha
 | 13 Module and domain dependency rules | Passing | `ProjectReferenceTests` (the allowed references table, read from the compiled assemblies), `ModuleBoundaryTests`, `LayerTests` |
 | 14 README content | Met; checked by review 5 | Human check, `docs/reviewer.md` section 9 |
 | 15 ai-journey content | Met; checked by review 5 | Human check, `docs/reviewer.md` section 9 |
+| 16 Same username sent twice at once: one 201, one 409 `Users.UsernameTaken` | Passing | `CreateUser_WhenSameUsernameSentConcurrently_ReturnsOneCreatedAndOneConflict` (PostgreSQL) |
+| 17 A unique index violation on the normalized username becomes `Users.UsernameTaken` | Passing | `AddAsync_WhenNormalizedUsernameExists_ReturnsUsernameTaken` (PostgreSQL), `HandleAsync_WhenSaveFindsUsernameTaken_ReturnsConflict` |
+| 18 Each module's tables and migration history are in its own schema | Passing | `Migrate_OnStartup_CreatesTablesOnlyInModuleSchemas` (PostgreSQL) |
+| 19 The migrations match the model | Passing | `Model_ComparedWithSnapshot_HasNoChangesMissingFromMigrations`, once per database context |
+| 20 Data survives a restart of the service | Passing | `GetUser_AfterHostRestart_ReturnsSameUser` (PostgreSQL) |
+| 21 Only Infrastructure projects reference Npgsql | Not started (step 15) | Architecture tests |
 
 ## Review 1: Users module (steps 2 to 4)
 
@@ -218,6 +234,24 @@ After the fixes: build with warnings as errors is clean; 129 tests passed; line 
 The reviewer also noted that `CLAUDE.md` (lines 9, 57 and 94) and `docs/architecture.md` still describe the in-memory database, and that `CLAUDE.md` line 57 now contradicts the code. Step 16 covers them.
 
 `/security-review` of step 13 found no vulnerability; no candidate reached confidence 8. Rejected candidates included SQL injection (all queries go through Entity Framework with parameters), the missing foreign key to the Users schema (by design, decision records 0001 and 0002) and the missing per-user access check on the list (no authentication by design).
+
+## Review 8: CR-001 step 14
+
+A separate session ran the read-only review (prompt beginning "Follow docs/reviewer.md exactly") with the `dotnet-clean-code-review` skill. It rebuilt with warnings as errors (0 warnings), ran the integration tests (37 passed) and re-ran the five new tests about 40 times. It did not run the coverage script. The human read the findings and asked for all of them to be fixed, the first one with a connection pool limit.
+
+| Number | Severity | Finding | Decision | Result |
+|---|---|---|---|---|
+| 8.1 | Medium | The concurrency test failed in 2 of about 40 runs with a 500: about 40 new connections at once through Docker's port proxy, and some failed to connect on Windows (`SocketException` 10048). Not the error 23505 path. | Fix, with a connection pool limit (the human's choice) | The test connection string caps each host at 10 pooled connections. 30 runs in a row passed; every logged run still showed 20 inserts rejected by the unique index, so the test still proves the database guarantee. |
+| 8.2 | Low | The restart test did not check that the first create succeeded, and hid it with `created!`. | Fix | It checks the status code and uses `ShouldNotBeNull()`. |
+| 8.3 | Low | Two test names did not follow `Method_Scenario_ExpectedResult`. | Fix | Renamed to `Migrate_OnStartup_CreatesTablesOnlyInModuleSchemas` and `Model_ComparedWithSnapshot_HasNoChangesMissingFromMigrations`; specification section 8 updated in the same change. |
+| 8.4 | Low | The step 14 block in this file was inserted in the middle of step 13's list. | Fix | Moved; the tie-order bullet is back under step 13. |
+| 8.5 | Low | Steps 11 to 13 still said "not committed", and the acceptance criteria table stopped at criterion 15. | Fix | Steps marked with their commits; criteria 16 to 21 added. |
+
+The reviewer also confirmed that the model check uses only public Entity Framework Core interfaces, the same steps as `HasPendingModelChanges` in version 9; a comment now says to switch to that method after an upgrade to Entity Framework Core 9 or later.
+
+After the fixes: build with warnings as errors is clean (one retry: the first attempt failed because another process held a file in the host's `obj` folder); 134 tests passed; line coverage 93.6% (748 of 799 lines).
+
+`/security-review` of step 14 found no vulnerability; no candidate reached confidence 8. The one raw SQL query is a constant string that reads `information_schema` in a test database, and the rest is test-only code.
 
 ## Differences from the plan
 

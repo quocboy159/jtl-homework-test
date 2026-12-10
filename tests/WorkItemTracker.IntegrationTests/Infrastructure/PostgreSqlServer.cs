@@ -15,6 +15,9 @@ namespace WorkItemTracker.IntegrationTests.Infrastructure;
 /// </remarks>
 internal static class PostgreSqlServer
 {
+    // Enough for requests to still overlap, so the concurrency test keeps producing real races.
+    private const int MaxConnectionsPerHost = 10;
+
     private static readonly Lazy<Task<PostgreSqlContainer>> Container = new(StartAsync);
 
     public static async Task<string> GetConnectionStringAsync(string databaseName)
@@ -22,8 +25,14 @@ internal static class PostgreSqlServer
         var container = await Container.Value;
 
         // The host's startup migration creates this database the first time it connects.
-        return new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = databaseName }
-            .ConnectionString;
+        // MaxPoolSize: a test that sends many requests at once queues them for a few pooled connections instead
+        // of opening one new connection each. Dozens of new connections through Docker's port proxy at once ran
+        // out of local ports on Windows (SocketException 10048) and turned a 409 into a 500 (review 8).
+        return new NpgsqlConnectionStringBuilder(container.GetConnectionString())
+        {
+            Database = databaseName,
+            MaxPoolSize = MaxConnectionsPerHost,
+        }.ConnectionString;
     }
 
     private static async Task<PostgreSqlContainer> StartAsync()

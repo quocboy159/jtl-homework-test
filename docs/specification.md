@@ -282,7 +282,7 @@ Since change request CR-001, the integration tests for criteria 1 to 12 run agai
 | 15 ai-journey content | Human check, listed in `docs/reviewer.md` |
 | 16 Two requests that create the same username at the same moment (in different letter case) give one 201 and one 409 `Users.UsernameTaken` | Integration: `CreateUser_WhenSameUsernameSentConcurrently_ReturnsOneCreatedAndOneConflict` |
 | 17 A unique index violation on the normalized username becomes `Users.UsernameTaken`, even when the check before saving is passed | Integration (`Persistence/`): `AddAsync_WhenNormalizedUsernameExists_ReturnsUsernameTaken` |
-| 18 Each module's tables and migration history are in its own schema | Integration: `Migrations_CreateTablesInModuleSchemas` |
-| 19 The migrations match the model: no model change is missing a migration | Integration: `Model_HasNoChangesMissingFromMigrations`, once per database context |
+| 18 Each module's tables and migration history are in its own schema | Integration: `Migrate_OnStartup_CreatesTablesOnlyInModuleSchemas` |
+| 19 The migrations match the model: no model change is missing a migration | Integration: `Model_ComparedWithSnapshot_HasNoChangesMissingFromMigrations`, once per database context |
 | 20 Data survives a restart of the service | Integration: `GetUser_AfterHostRestart_ReturnsSameUser` |
 | 21 Only Infrastructure projects reference Npgsql; Domain projects reference neither Entity Framework Core nor Npgsql | Architecture tests (new rows in the `ModuleBoundaryTests` table) |
