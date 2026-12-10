@@ -57,11 +57,38 @@ public sealed class CreateUserCommandHandlerTests
         (await context.Users.CountAsync()).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task HandleAsync_WhenSaveFindsUsernameTaken_ReturnsConflict()
+    {
+        // Arrange
+        var handler = new CreateUserCommandHandler(new UsernameTakenOnSaveRepository());
+
+        // Act
+        var result = await handler.HandleAsync(new CreateUserCommand("alice"), CancellationToken.None);
+
+        // Assert
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("Users.UsernameTaken");
+        result.Error.Type.ShouldBe(ErrorType.Conflict);
+    }
+
     private async Task<Result<UserResponse>> HandleAsync(string username)
     {
         await using var context = _database.CreateContext();
         var handler = new CreateUserCommandHandler(new UserRepository(context));
 
         return await handler.HandleAsync(new CreateUserCommand(username), CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Two requests at the same moment: the check finds the name free, then the database's unique index rejects it.
+    /// </summary>
+    private sealed class UsernameTakenOnSaveRepository : IUserRepository
+    {
+        public Task<bool> IsUsernameTakenAsync(Username username, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<Result<User>> AddAsync(User user, CancellationToken cancellationToken) =>
+            Task.FromResult<Result<User>>(UserErrors.UsernameTaken(user.Username));
     }
 }

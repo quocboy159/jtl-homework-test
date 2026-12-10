@@ -6,7 +6,7 @@ Status values: Not started, In progress, In review (findings reported, waiting f
 
 ## Latest test run
 
-After the fixes of reviews 4 and 5: build with warnings as errors is clean; Users unit tests 38 passed, WorkItems unit tests 23 passed, integration tests 29 passed, architecture tests 20 passed (110 in total, 0 failed).
+After CR-001 step 12 (10 December 2026): build with warnings as errors is clean; Users unit tests 44 passed, WorkItems unit tests 27 passed, integration tests 30 passed (against PostgreSQL 16 in Testcontainers), architecture tests 20 passed (121 in total, 0 failed, 0 skipped). `bash scripts/check-coverage.sh`: line coverage 88.3% (599 of 678 lines), minimum 80%. Docker must be running.
 
 ## Steps
 
@@ -24,6 +24,33 @@ After the fixes of reviews 4 and 5: build with warnings as errors is clean; User
 | 8 | Architecture tests (criterion 13) | Done, reviewed in step 9 | none | Architecture tests 20 passed | Part of the final review |
 | 9 | Final review and fixes | Done | `dotnet-clean-code-review` | 110 passed | Review 4: 0 high, 0 medium, 9 low; 8 fixed, 1 kept |
 | 10 | `.http` file, README, ai-journey (criteria 14 and 15) | Done; the human reads the final wording before submitting | none | Service run by hand: all four endpoints and the main errors give the specified status codes | Review 5: 0 high, 3 medium, 10 low, all fixed |
+
+### Change request CR-001: PostgreSQL (`docs/plan.md` section 5.1)
+
+| Step | Work | Status | Skills used | Tests | Review |
+|---|---|---|---|---|---|
+| CR-001 documents | Decision record 0002, specification, plan | Done (approved by the human) | none | none | Human review |
+| 11 | Packages, `docker-compose.yml`, `dotnet-ef` local tool, connection string, module registration that requires it | Done; not committed | `dotnet-central-package-management` | 118 passed; coverage 92.5%; compose database healthy (PostgreSQL 16.16); service started with the connection string and answered `POST /users` with 201; without it, startup stops with "The Users module needs the connection string 'ConnectionStrings:WorkItemTracker'." | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
+| 12 | Users persistence on PostgreSQL, startup migration, error 23505 translation; the integration test fixture | Done; not committed | `dotnet-skills:efcore-patterns` | 121 passed; coverage 88.3%; criteria 1 to 6 and 17 pass. Service run against the compose database: 201, then 409 for the same name in upper case; schema `users` holds `users` and `__EFMigrationsHistory`, with index `ux_users_normalized_username` | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
+| 13 to 16 | See `docs/plan.md` section 5.1 | Not started | | | |
+
+What step 11 changed:
+- `Directory.Packages.props`: `Npgsql.EntityFrameworkCore.PostgreSQL` 8.0.11, `Microsoft.EntityFrameworkCore.Design` 8.0.34, `Microsoft.EntityFrameworkCore.Relational` 8.0.34, `Testcontainers.PostgreSql` 4.17.0 (version only in step 11; the integration tests reference it since step 12, see below).
+- Both Infrastructure projects reference the Npgsql provider, the relational package and the design package (as a private asset). The provider is not used yet.
+- `AddUsersModule(IConfiguration)` and `AddWorkItemsModule(IConfiguration)` read `ConnectionStrings:WorkItemTracker` and throw `InvalidOperationException` naming it when it is missing or blank; `Program.cs` passes `builder.Configuration`. The Infrastructure methods take the connection string and reject a blank one.
+- `appsettings.Development.json` holds the local connection string; `docker-compose.yml` starts PostgreSQL 16 on `127.0.0.1:5432` with the same development-only credentials and a health check.
+- `.config/dotnet-tools.json` pins `dotnet-ef` 8.0.34.
+- New tests: `UsersModuleTests` and `WorkItemsModuleTests` (registration with a connection string; missing, empty and blank connection string throw with its name).
+
+What step 12 changed:
+- `UsersDbContext` uses `UseNpgsql` with default schema `users` and the migration history table in that schema; the provider setup is in one method, `UsersInfrastructureExtensions.UsePostgreSql`, shared with `UsersDbContextDesignTimeFactory`, which lets `dotnet ef` run from the Infrastructure project, so the host needs no design package.
+- `UserConfiguration`: table `users`, columns `id`, `username`, `normalized_username`, unique index `ux_users_normalized_username`. First migration `InitialUsers`, created with `dotnet ef migrations add` and not edited.
+- `IUserRepository.AddAsync` returns `Result<User>`. `UserRepository` turns a `DbUpdateException` from that index (error 23505) into `Users.UsernameTaken`; other database errors are not caught. `CreateUserCommandHandler` returns that error.
+- `UsersModule.MigrateUsersModuleAsync` applies the migrations; `Program.cs` calls it after `Build()` and now ends with `await app.RunAsync()`.
+- The in-memory package moved from `Users.Infrastructure` to `Users.UnitTests`, the only place that still uses it for Users. WorkItems still runs on the in-memory provider until step 13.
+- Integration tests: `PostgreSqlServer` starts one `postgres:16` container per test run; `WorkItemTrackerFactory` gives each test class its own database name, set through `UseSetting`, and the host's startup migration creates it. All integration test classes use this factory.
+- New tests: `HandleAsync_WhenSaveFindsUsernameTaken_ReturnsConflict` (handler, hand-written fake repository), `CreateDbContext_UsesPostgreSqlWithEverythingInUsersSchema` (design-time factory), `AddAsync_WhenNormalizedUsernameExists_ReturnsUsernameTaken` (criterion 17, against PostgreSQL, bypassing the handler's check).
+- Not covered by a test yet: the generated `UsersDbContextModelSnapshot` (step 14's model check, criterion 19, will run it), the migration's `Down` method, and the branch of `UserRepository` where a database error that is not this index is rethrown.
 
 ## Commits
 
@@ -148,6 +175,23 @@ The service was started with `dotnet run` and called by hand. `POST /users` gave
 
 The first attempt reported 400 for both GET requests. The cause was the AI's own test script, not the service: it sent `Content-Type: application/json` with an empty body on GET, which FastEndpoints then tries to read as a JavaScript Object Notation body. A GET without that header returns 200. The `.http` file sends no content type on GET.
 
+## Review 6: CR-001 steps 11 and 12
+
+A separate session ran the read-only review (prompt beginning "Follow docs/reviewer.md exactly"), with the `dotnet-clean-code-review` and `dotnet-skills:testcontainers` skills. It rebuilt with warnings as errors (0 warnings) and ran all 121 tests (all passed); it did not run the coverage script, which writes files. The human read the findings and asked for all of them to be fixed.
+
+| Number | Severity | Finding | Decision | Result |
+|---|---|---|---|---|
+| 6.1 | Low | The shared test container is never disposed; cleanup depends only on the Testcontainers resource reaper. | Fix | Kept the reaper on purpose and wrote the reason in the `PostgreSqlServer` remarks: xunit 2 has no fixture that ends with the run, and a process-exit handler would block on asynchronous work. |
+| 6.2 | Low | Decision record 0002 still had the status "Proposed". | Fix | Fixed: "Accepted, approved by the human on 2026-12-09". |
+| 6.3 | Low | Decision record 0002 said three packages were added; there are four. | Fix | Fixed: four, with the reason for the relational package. |
+| 6.4 | Low | The step 11 notes said the integration tests reference Testcontainers from step 14. | Fix | Fixed: since step 12. |
+| 6.5 | Low | `AddAsync_WithNewUser_SavesUser` ignored the new `Result<User>`. | Fix | Fixed: asserts success and the returned user identifier. |
+| 6.6 | Low | (a) The criterion 17 test asserted inside its Arrange part. (b) `appsettings.Development.json` changed from Windows to Unix line endings, so the whole file showed as changed. | Fix | Fixed: the check moved to Assert; Windows line endings restored, the diff now shows the 3 added lines only. |
+
+After the fixes: build with warnings as errors is clean; 121 tests passed; line coverage 88.3% (599 of 678 lines).
+
+`/security-review` of the same changes found no vulnerability; no candidate reached confidence 8. Rejected candidates included SQL injection (all queries go through Entity Framework with parameters), the development-only credentials (bound to `127.0.0.1`, no connection string in production settings or the image) and leaking database details from the error 23505 catch (only the existing 409 is returned; other errors stay a generic 500).
+
 ## Differences from the plan
 
 | When | Difference | Reason |
@@ -166,3 +210,12 @@ The first attempt reported 400 for both GET requests. The cause was the AI's own
 | Step 10 | Review standards (method length, parameter count, real types, async handling) were added to `docs/reviewer.md` section 9, and `CLAUDE.md` requires every review prompt to begin "Follow docs/reviewer.md exactly". A proposed `/simplify` step was not adopted. | `/simplify` changes code, which would skip the human approval gate; the reviewer loads `dotnet-clean-code-review` in review mode instead. |
 | After step 10, 7 December 2026 | A GitHub Actions workflow ([.github/workflows/ci-cd.yml](../.github/workflows/ci-cd.yml)) and a [Dockerfile](../Dockerfile) were added in commit `2ba6619`. They were not in the plan, and the brief lists continuous integration and containers as not needed. | Added after the human verification run, so they are not counted in the time box and did not change any endpoint. The workflow builds with warnings as errors and runs all 110 tests on a clean Linux machine on every push, which gives a reviewer a test receipt that does not depend on this machine. It has passed on GitHub for every commit since it was added (`2ba6619`, `1e59fd3`, `2eb2447`). |
 | After step 10, 8 December 2026 | A coverage gate: [scripts/check-coverage.sh](../scripts/check-coverage.sh) runs every test with [coverage.runsettings](../coverage.runsettings) and fails below 80% line coverage; continuous integration runs it, and `CLAUDE.md` tells agents to run it before every commit and never to lower the minimum or widen the exclusions. | The human asked for a check that keeps agents from adding code without tests. Only the service's own assemblies are measured; test projects and packages are left out. Coverage when the gate was added: 91.2% (426 of 467 lines) in the Release build that continuous integration measures; 92.3% in a Debug build. The test results file (`trx`) is no longer uploaded, because with that logger the test platform writes one coverage report per test project instead of one merged report. The brief warns against chasing a coverage number, so 80% is a floor for future changes, not a target. |
+| CR-001 step 11, 9 December 2026 | The service keeps the in-memory provider in step 11; the switch to PostgreSQL moved to steps 12 and 13. The "done when" of step 11 in `docs/plan.md` was changed to match. | Switching in step 11 would fail every integration test until the tables (steps 12 and 13) and the test container (step 14) exist. The human chose this option. Steps 12 and 13 still need the container fixture of step 14 first: an open question for the human. |
+| CR-001 step 11 | `Microsoft.EntityFrameworkCore.Relational` 8.0.34 is a direct reference of both Infrastructure projects, a package the specification did not list; the specification now lists it. | Npgsql 8.0.11 depends on version 8.0.11, while the in-memory and design packages are on 8.0.34. The host resolved `Relational` 8.0.11 next to `EntityFrameworkCore` 8.0.34, two patch levels of one library. |
+| CR-001 step 11 | `dotnet new tool-manifest` on the .NET 10 software development kit wrote `dotnet-tools.json` to the repository root; it was moved to `.config/dotnet-tools.json`, where the specification puts it. `dotnet tool restore` and `dotnet ef --version` (8.0.34) work from there. | Newer software development kits changed the default location. |
+| CR-001 step 11 | The Docker image (`Dockerfile`, Production environment) now stops at startup unless `ConnectionStrings__WorkItemTracker` is set. Continuous integration only builds the image, so it stays green. | No credentials go into the image. The README explains this in step 16. |
+| CR-001 step 12, 10 December 2026 | The integration test fixture (one container per run, one database per test class) was built in step 12 instead of step 14; step 14 keeps only its tests. `docs/plan.md` section 5.1 changed to match. | Once `UsersDbContext` uses PostgreSQL, the integration tests need a database, and the done-bar of every step is that all tests pass. The human was asked after step 11 and answered "continue", so the AI chose this option; the human can still reverse it. |
+| CR-001 step 12 | `dotnet-skills:testcontainers` was not loaded for the fixture, although the plan names it. | The fixture uses only the container builder and its connection string. The read-only review should check the fixture against the skill. |
+| CR-001 step 12 | The skill `dotnet-skills:efcore-patterns` advises a dedicated migration service instead of migrating at startup. Not followed. | Decision record 0002, approved by the human, chose startup migration for one instance and lists the move to a separate step under "Revisit when". |
+| CR-001 step 12 | `IUserRepository.AddAsync` now returns `Result<User>` instead of `Task`. | The repository is the only place that can see error 23505, and business failures are `Error` values, not exceptions (`CLAUDE.md`). |
+| CR-001 step 12 | `dotnet test` and `scripts/check-coverage.sh` now fail without Docker. On 10 December Docker Desktop was not running and every integration test failed with `DockerUnavailableException`; the AI started Docker Desktop and the run passed. | Expected since decision record 0002. `CLAUDE.md` still says "no Docker needed"; that changes in step 16. |

@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using WorkItemTracker.Users.Domain;
 using WorkItemTracker.Users.Infrastructure.Persistence;
 
@@ -9,19 +8,25 @@ namespace WorkItemTracker.Users.Infrastructure;
 
 public static class UsersInfrastructureExtensions
 {
-    private const string DatabaseName = "users";
+    /// <summary>The name under <c>ConnectionStrings</c> in the configuration (docs/specification.md, Persistence).</summary>
+    public const string ConnectionStringName = "WorkItemTracker";
 
-    public static IServiceCollection AddUsersInfrastructure(this IServiceCollection services)
+    public static IServiceCollection AddUsersInfrastructure(this IServiceCollection services, string connectionString)
     {
-        // One database root per application instance: each test host gets its own empty data,
-        // while requests inside one running service share it.
-        services.TryAddSingleton<InMemoryDatabaseRoot>();
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        services.AddDbContext<UsersDbContext>((serviceProvider, options) =>
-            options.UseInMemoryDatabase(DatabaseName, serviceProvider.GetRequiredService<InMemoryDatabaseRoot>()));
-
+        services.AddDbContext<UsersDbContext>(options => UsePostgreSql(options, connectionString));
         services.AddScoped<IUserRepository, UserRepository>();
 
         return services;
     }
+
+    /// <summary>
+    /// The one place that configures the provider, used at run time and by <c>dotnet ef</c>
+    /// (<see cref="UsersDbContextDesignTimeFactory"/>). The migration history stays in the module's own schema.
+    /// </summary>
+    internal static DbContextOptionsBuilder UsePostgreSql(DbContextOptionsBuilder options, string connectionString) =>
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, UsersDbContext.Schema));
 }

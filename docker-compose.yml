@@ -1,0 +1,21 @@
+# PostgreSQL for running the service locally (CR-001, docs/adr/0002). Start it with: docker compose up -d db
+# The credentials are for a developer's machine only and match appsettings.Development.json.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: work_item_tracker
+      POSTGRES_USER: work_item_tracker
+      POSTGRES_PASSWORD: work_item_tracker
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - work-item-tracker-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U work_item_tracker -d work_item_tracker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  work-item-tracker-data:

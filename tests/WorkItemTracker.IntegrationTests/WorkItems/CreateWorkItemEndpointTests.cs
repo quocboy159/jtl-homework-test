@@ -1,12 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 using WorkItemTracker.IntegrationTests.Infrastructure;
 
 namespace WorkItemTracker.IntegrationTests.WorkItems;
 
-public sealed class CreateWorkItemEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class CreateWorkItemEndpointTests(WorkItemTrackerFactory factory)
+    : IClassFixture<WorkItemTrackerFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WorkItemTracker.SharedKernel.Messaging;
@@ -14,9 +15,18 @@ namespace WorkItemTracker.WorkItems.Features;
 /// </summary>
 public static class WorkItemsModule
 {
-    public static IServiceCollection AddWorkItemsModule(this IServiceCollection services)
+    public static IServiceCollection AddWorkItemsModule(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddWorkItemsInfrastructure();
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var connectionString = configuration.GetConnectionString(WorkItemsInfrastructureExtensions.ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"The WorkItems module needs the connection string 'ConnectionStrings:{WorkItemsInfrastructureExtensions.ConnectionStringName}'.");
+        }
+
+        services.AddWorkItemsInfrastructure(connectionString);
         services.TryAddSingleton(TimeProvider.System);
 
         services.AddScoped<ICommandHandler<CreateWorkItemCommand, WorkItemResponse>, CreateWorkItemCommandHandler>();

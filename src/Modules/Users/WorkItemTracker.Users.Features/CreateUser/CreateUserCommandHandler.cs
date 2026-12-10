@@ -23,9 +23,12 @@ internal sealed class CreateUserCommandHandler(IUserRepository userRepository)
             return UserErrors.UsernameTaken(username);
         }
 
-        var user = User.Create(username);
-        await userRepository.AddAsync(user, cancellationToken);
+        var saved = await userRepository.AddAsync(User.Create(username), cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved.Error;
+        }
 
-        return new UserResponse(user.Id.Value, user.Username.Value);
+        return new UserResponse(saved.Value.Id.Value, saved.Value.Username.Value);
     }
 }

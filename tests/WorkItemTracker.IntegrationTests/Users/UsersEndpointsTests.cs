@@ -1,15 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 using WorkItemTracker.IntegrationTests.Infrastructure;
 
 namespace WorkItemTracker.IntegrationTests.Users;
 
 /// <summary>
-/// Runs the whole service in memory. Each test class gets its own factory and therefore its own empty databases.
+/// Runs the whole service against PostgreSQL. Each test class gets its own factory and therefore its own empty database.
 /// </summary>
-public sealed class UsersEndpointsTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class UsersEndpointsTests(WorkItemTrackerFactory factory)
+    : IClassFixture<WorkItemTrackerFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 

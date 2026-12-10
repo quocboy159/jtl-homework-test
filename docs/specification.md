@@ -2,12 +2,14 @@
 
 Status: Phase 2 output. This is the contract that the implementation and the tests must follow. If the code and this document disagree, the document is fixed first and then the code.
 
+Changed by change request CR-001 (PostgreSQL instead of the in-memory database, see `docs/adr/0002-postgresql-with-a-schema-per-module.md`). Routes, requests, responses and error codes are unchanged.
+
 ## 1. General rules
 
 - Base address when run locally: `http://localhost:5223`.
 - Request and response bodies use JavaScript Object Notation (JSON). Property names are written in camel case.
 - Identifiers are globally unique identifiers written as text, for example `"3f2a1c9e-7b4d-4e8a-9c1f-2d6b8e0a5f13"`. The server creates them. A client never sends an identifier for a new resource.
-- Times are in Coordinated Universal Time, written in the international standard date format (ISO 8601), for example `"2026-12-07T09:30:00+00:00"`.
+- Times are in Coordinated Universal Time, written in the international standard date format (ISO 8601), for example `"2026-12-07T09:30:00+00:00"`. Times are stored to the microsecond. A creation time is cut to whole microseconds before it is saved, so the value a create response returns is the value later reads return.
 - Every error uses the Problem Details format (Request for Comments 9457) with the media type `application/problem+json`. Section 3 shows the shape.
 
 ## 2. Endpoints
@@ -30,7 +32,7 @@ Responses:
 |---|---|---|
 | 201 Created | The user was created. The `Location` header is `/users/{id}`. | `{ "id": "…", "username": "alice" }` |
 | 400 Bad Request | The username breaks a rule. | Problem Details, error name `username` |
-| 409 Conflict | The username is taken. | Problem Details, error code `Users.UsernameTaken` |
+| 409 Conflict | The username is taken. This also holds when two requests for the same username arrive at the same moment: the database's unique index decides, and the second request gets this response. | Problem Details, error code `Users.UsernameTaken` |
 
 The response returns the username as stored: trimmed, with the letter case the client sent.
 
@@ -142,7 +144,8 @@ Business failure (404 or 409):
 |---|---|---|
 | Field present, identifier well formed | FastEndpoints request binding and validator. A malformed identifier is reported under its field name (for example `assigneeId`) without a `code`, because the JSON reader rejects it before any rule runs. | Rules about the shape of the input belong at the edge. |
 | Username and work item name rules, assignee not empty | Domain value objects (`Username`, `WorkItemName`, `AssigneeId`). The endpoint validator calls the same value objects. | Each rule is written once, in the domain, and the domain is safe even when used without the web layer. |
-| Username unique, assignee exists | Command handler | These rules need data from outside the aggregate. |
+| Username unique | Command handler, which checks before saving, and the unique index `ux_users_normalized_username`. When the index rejects a row (PostgreSQL error 23505), `UserRepository` returns `Users.UsernameTaken`. | The rule needs data from outside the aggregate. The check gives a clear answer in the common case; only the index holds when two requests arrive at the same moment. |
+| Assignee exists | Command handler, through `IUsersModuleApi` | The rule needs data from another module, which has no foreign key into it (decision record 0002). |
 | User exists for a query | Query handler | It needs a lookup. |
 
 ## 4. Types per slice
@@ -178,8 +181,12 @@ tests/
   WorkItemTracker.IntegrationTests
   WorkItemTracker.ArchitectureTests
 requests/WorkItemTracker.http
+docker-compose.yml             PostgreSQL 16 for running the service locally
+.config/dotnet-tools.json      dotnet-ef 8, the migration tool
 docs/  ai-journey/  README.md
 ```
+
+Each Infrastructure project keeps its migrations in `Persistence/Migrations`.
 
 ### Allowed project references
 | Project | May reference |
@@ -188,10 +195,10 @@ docs/  ai-journey/  README.md
 | `SharedKernel.Endpoints` | `SharedKernel`, FastEndpoints |
 | `Users.PublicApi` | nothing |
 | `Users.Domain` | `SharedKernel` |
-| `Users.Infrastructure` | `Users.Domain`, Entity Framework Core |
+| `Users.Infrastructure` | `Users.Domain`, Entity Framework Core, Npgsql |
 | `Users.Features` | `Users.Domain`, `Users.Infrastructure`, `Users.PublicApi`, `SharedKernel.Endpoints` |
 | `WorkItems.Domain` | `SharedKernel` |
-| `WorkItems.Infrastructure` | `WorkItems.Domain`, Entity Framework Core |
+| `WorkItems.Infrastructure` | `WorkItems.Domain`, Entity Framework Core, Npgsql |
 | `WorkItems.Features` | `WorkItems.Domain`, `WorkItems.Infrastructure`, `Users.PublicApi`, `SharedKernel.Endpoints` |
 | `Host` | `Users.Features`, `WorkItems.Features`, FastEndpoints, FastEndpoints.Swagger |
 
@@ -199,23 +206,45 @@ docs/  ai-journey/  README.md
 | Package | Version | Reason |
 |---|---|---|
 | FastEndpoints, FastEndpoints.Swagger | 8.3.0 | Version 9 supports only .NET 10 and later. 8.3.0 is the newest version for .NET 8. |
-| Microsoft.EntityFrameworkCore.InMemory | 8.0.34 | In-memory database, as the brief allows. |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 8.0.11 | The PostgreSQL provider for Entity Framework Core 8 (decision record 0002). Infrastructure projects only. |
+| Microsoft.EntityFrameworkCore.Design | 8.0.34 | Lets `dotnet ef` create migrations. Infrastructure projects only, as a private asset, so it does not flow to other projects. |
+| Microsoft.EntityFrameworkCore.Relational | 8.0.34 | Referenced directly by the Infrastructure projects. Npgsql 8.0.11 alone brings version 8.0.11, which would mix two patch levels of Entity Framework Core in the host. |
+| Microsoft.EntityFrameworkCore.InMemory | 8.0.34 | Unit tests only: a fresh database per handler test, with no Docker. |
+| Testcontainers.PostgreSql | 4.17.0 | Starts PostgreSQL in Docker for the integration tests. |
 | xunit | 2.9.3 | Test framework. |
 | Shouldly | 4.3.0 | Readable assertions under an open license. FluentAssertions version 8 needs a commercial license. |
 | Microsoft.AspNetCore.Mvc.Testing | 8.0.34 | Runs the whole service in memory for integration tests. |
 | Microsoft.Extensions.TimeProvider.Testing | 9.10.0 | A clock that tests control. |
 | NetArchTest.Rules | 1.3.2 | Architecture tests. |
 
+Npgsql 8.0.11 and Testcontainers 4.17.0 were the newest matching releases on NuGet when step 11 was built.
+
+### Persistence
+
+One PostgreSQL database, `work_item_tracker`, with one schema per module. Each module's database context sets its schema with `HasDefaultSchema` and keeps its migration history table in that schema. Column names are lowercase with underscores, set in each `<Aggregate>Configuration`.
+
+| Schema | Table | Columns | Indexes |
+|---|---|---|---|
+| `users` | `users` | `id uuid` primary key, `username varchar(32)` not null, `normalized_username varchar(32)` not null | unique `ux_users_normalized_username` on `normalized_username` |
+| `work_items` | `work_items` | `id uuid` primary key, `name varchar(200)` not null, `assignee_id uuid` not null, `created_at_utc timestamptz` not null | `ix_work_items_assignee_id_created_at_utc_id` on (`assignee_id`, `created_at_utc`, `id`), which serves the list query and its order |
+
+- There is no foreign key between the schemas. Whether an assignee exists is checked through `IUsersModuleApi` (decision record 0001); each module owns its tables (decision record 0002).
+- The connection string is `ConnectionStrings:WorkItemTracker`. For local runs it is in `appsettings.Development.json` and points to the database from `docker-compose.yml`. It holds no password used outside a developer's machine.
+
 ## 6. Module registration
 
 Each module has one public entry point in its Features project:
 
 ```csharp
-builder.Services.AddUsersModule();
-builder.Services.AddWorkItemsModule();
+builder.Services.AddUsersModule(builder.Configuration);
+builder.Services.AddWorkItemsModule(builder.Configuration);
+
+var app = builder.Build();
+await app.Services.MigrateUsersModuleAsync();
+await app.Services.MigrateWorkItemsModuleAsync();
 ```
 
-Each method registers the module's database context, repository, handlers and (for Users) the `IUsersModuleApi` implementation. FastEndpoints finds the endpoints in both Features assemblies.
+Each `Add` method reads the connection string and registers the module's database context, repository, handlers and (for Users) the `IUsersModuleApi` implementation. Each `Migrate` method applies that module's migrations when the service starts, so the host still references only the Features projects. FastEndpoints finds the endpoints in both Features assemblies.
 
 ## 7. Testing approach
 
@@ -223,12 +252,16 @@ Each method registers the module's database context, repository, handlers and (f
 |---|---|---|---|
 | Unit tests for the domain | xunit, Shouldly | none | Every value object rule and its boundary values. |
 | Unit tests for handlers | xunit, Shouldly, fakes | a fresh in-memory database per test, or a fake `IUsersModuleApi` | The rules that need other data, and what gets saved. |
-| Integration tests | `WebApplicationFactory<Program>` | a fresh in-memory database per test class: each test host gets its own database root | The real web contract: routes, status codes, headers, bodies, Problem Details. |
+| Integration tests | `WebApplicationFactory<Program>`, Testcontainers | PostgreSQL in one container for the whole test run; each test class gets its own database, which the host migrates when it starts | The real web contract: routes, status codes, headers, bodies, Problem Details. Also what only PostgreSQL does: the unique index, schemas, migrations, data kept across a restart. |
 | Architecture tests | NetArchTest | none | The allowed references in section 5. |
+
+Docker must be running for the integration tests, so also for `dotnet test WorkItemTracker.sln`, `scripts/check-coverage.sh` and continuous integration (the `ubuntu-latest` runner has Docker). Unit tests need no Docker. The 80% line coverage minimum is unchanged.
 
 Test names follow `Method_Scenario_ExpectedResult`, for example `CreateUser_WhenUsernameIsTakenInOtherCase_ReturnsConflict`.
 
 ## 8. Acceptance criteria coverage
+
+Since change request CR-001, the integration tests for criteria 1 to 12 run against PostgreSQL, with the same test names. Criteria 16 to 21 come from CR-001.
 
 | Criterion (from `docs/plan.md`) | Covered by |
 |---|---|
@@ -247,3 +280,9 @@ Test names follow `Method_Scenario_ExpectedResult`, for example `CreateUser_When
 | 13 Module and domain dependency rules | Architecture tests |
 | 14 README content | Human check, listed in `docs/reviewer.md` |
 | 15 ai-journey content | Human check, listed in `docs/reviewer.md` |
+| 16 Two requests that create the same username at the same moment (in different letter case) give one 201 and one 409 `Users.UsernameTaken` | Integration: `CreateUser_WhenSameUsernameSentConcurrently_ReturnsOneCreatedAndOneConflict` |
+| 17 A unique index violation on the normalized username becomes `Users.UsernameTaken`, even when the check before saving is passed | Integration (`Persistence/`): `AddAsync_WhenNormalizedUsernameExists_ReturnsUsernameTaken` |
+| 18 Each module's tables and migration history are in its own schema | Integration: `Migrations_CreateTablesInModuleSchemas` |
+| 19 The migrations match the model: no model change is missing a migration | Integration: `Model_HasNoChangesMissingFromMigrations`, once per database context |
+| 20 Data survives a restart of the service | Integration: `GetUser_AfterHostRestart_ReturnsSameUser` |
+| 21 Only Infrastructure projects reference Npgsql; Domain projects reference neither Entity Framework Core nor Npgsql | Architecture tests (new rows in the `ModuleBoundaryTests` table) |

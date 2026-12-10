@@ -7,8 +7,8 @@ using WorkItemTracker.WorkItems.Features;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
-    .AddUsersModule()
-    .AddWorkItemsModule();
+    .AddUsersModule(builder.Configuration)
+    .AddWorkItemsModule(builder.Configuration);
 
 builder.Services
     .AddFastEndpoints(options =>
@@ -25,6 +25,9 @@ builder.Services
 
 var app = builder.Build();
 
+// Each module brings its own schema up to date before the first request (docs/adr/0002).
+await app.Services.MigrateUsersModuleAsync();
+
 app.UseFastEndpoints(config => config.Errors.UseProblemDetails(problemDetails =>
 {
     problemDetails.IndicateErrorCode = true;
@@ -34,7 +37,7 @@ app.UseFastEndpoints(config => config.Errors.UseProblemDetails(problemDetails =>
 
 app.UseSwaggerGen();
 
-app.Run();
+await app.RunAsync();
 
 /// <summary>Visible to the integration tests, which start the service through <c>WebApplicationFactory</c>.</summary>
 public partial class Program;

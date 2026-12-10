@@ -12,23 +12,36 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
     /// </summary>
     public const string NormalizedUsername = "NormalizedUsername";
 
+    /// <summary>
+    /// The unique index that guarantees one user per username. <see cref="UserRepository"/> recognizes
+    /// a violation of this index by its name.
+    /// </summary>
+    public const string NormalizedUsernameUniqueIndex = "ux_users_normalized_username";
+
     public void Configure(EntityTypeBuilder<User> builder)
     {
+        builder.ToTable("users");
+
         builder.HasKey(user => user.Id);
         builder.Property(user => user.Id)
+            .HasColumnName("id")
             .HasConversion(id => id.Value, value => new UserId(value))
             .ValueGeneratedNever();
 
         builder.Property(user => user.Username)
+            .HasColumnName("username")
             .HasConversion(username => username.Value, value => Username.FromDatabase(value))
             .HasMaxLength(Username.MaxLength)
             .IsRequired();
 
         builder.Property<string>(NormalizedUsername)
+            .HasColumnName("normalized_username")
             .HasMaxLength(Username.MaxLength)
             .IsRequired();
 
-        // The in-memory provider ignores this index; a relational database would enforce it.
-        builder.HasIndex(NormalizedUsername).IsUnique();
+        // The handler checks first; this index is the guarantee when two requests arrive at the same moment.
+        builder.HasIndex(NormalizedUsername)
+            .IsUnique()
+            .HasDatabaseName(NormalizedUsernameUniqueIndex);
     }
 }

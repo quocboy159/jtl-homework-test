@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -12,12 +11,12 @@ namespace WorkItemTracker.IntegrationTests.WorkItems;
 /// Replaces the clock of the running service, so the test decides the creation times and can prove
 /// the order comes from the creation time and not from the order of the requests.
 /// </summary>
-public sealed class ListWorkItemsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ListWorkItemsEndpointTests : IClassFixture<WorkItemTrackerFactory>
 {
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.Zero));
     private readonly HttpClient _client;
 
-    public ListWorkItemsEndpointTests(WebApplicationFactory<Program> factory) =>
+    public ListWorkItemsEndpointTests(WorkItemTrackerFactory factory) =>
         _client = factory
             .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
                 services.AddSingleton<TimeProvider>(_clock)))

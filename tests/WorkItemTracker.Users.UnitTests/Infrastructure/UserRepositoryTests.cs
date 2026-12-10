@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WorkItemTracker.SharedKernel.Results;
 using WorkItemTracker.Users.Domain;
 using WorkItemTracker.Users.Infrastructure.Persistence;
 
@@ -15,12 +16,15 @@ public sealed class UserRepositoryTests
         var user = User.Create(Username.Create("alice").Value);
 
         // Act
+        Result<User> result;
         await using (var context = _database.CreateContext())
         {
-            await new UserRepository(context).AddAsync(user, CancellationToken.None);
+            result = await new UserRepository(context).AddAsync(user, CancellationToken.None);
         }
 
         // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Id.ShouldBe(user.Id);
         await using var readContext = _database.CreateContext();
         var saved = await readContext.Users.SingleAsync();
         saved.Id.ShouldBe(user.Id);
