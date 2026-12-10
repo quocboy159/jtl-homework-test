@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using WorkItemTracker.WorkItems.Domain;
 using WorkItemTracker.WorkItems.Infrastructure.Persistence;
 
@@ -12,21 +11,22 @@ public static class WorkItemsInfrastructureExtensions
     /// <summary>The name under <c>ConnectionStrings</c> in the configuration (docs/specification.md, Persistence).</summary>
     public const string ConnectionStringName = "WorkItemTracker";
 
-    private const string DatabaseName = "work-items";
-
     public static IServiceCollection AddWorkItemsInfrastructure(this IServiceCollection services, string connectionString)
     {
-        // CR-001 step 11 only requires the connection string; step 13 replaces the in-memory provider with PostgreSQL.
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        // One database root per application instance: each test host gets its own empty data.
-        services.TryAddSingleton<InMemoryDatabaseRoot>();
-
-        services.AddDbContext<WorkItemsDbContext>((serviceProvider, options) =>
-            options.UseInMemoryDatabase(DatabaseName, serviceProvider.GetRequiredService<InMemoryDatabaseRoot>()));
-
+        services.AddDbContext<WorkItemsDbContext>(options => UsePostgreSql(options, connectionString));
         services.AddScoped<IWorkItemRepository, WorkItemRepository>();
 
         return services;
     }
+
+    /// <summary>
+    /// The one place that configures the provider, used at run time and by <c>dotnet ef</c>
+    /// (<see cref="WorkItemsDbContextDesignTimeFactory"/>). The migration history stays in the module's own schema.
+    /// </summary>
+    internal static DbContextOptionsBuilder UsePostgreSql(DbContextOptionsBuilder options, string connectionString) =>
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, WorkItemsDbContext.Schema));
 }

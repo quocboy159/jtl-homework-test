@@ -23,6 +23,24 @@ public sealed class WorkItemTests
         workItem.CreatedAtUtc.ShouldBe(createdAt);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(9, 0)]
+    [InlineData(10, 10)]
+    [InlineData(19, 10)]
+    public void Create_WithTicksBelowOneMicrosecond_CutsToWholeMicroseconds(long extraTicks, long expectedExtraTicks)
+    {
+        // Arrange
+        var wholeSecond = new DateTimeOffset(2026, 12, 7, 9, 30, 0, TimeSpan.Zero);
+
+        // Act
+        var workItem = WorkItem.Create(Name, Assignee, wholeSecond.AddTicks(extraTicks));
+
+        // Assert
+        workItem.CreatedAtUtc.ShouldBe(wholeSecond.AddTicks(expectedExtraTicks));
+    }
+
     [Fact]
     public void Create_WithLocalTime_StoresUniversalTime()
     {

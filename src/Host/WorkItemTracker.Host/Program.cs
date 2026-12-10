@@ -27,6 +27,7 @@ var app = builder.Build();
 
 // Each module brings its own schema up to date before the first request (docs/adr/0002).
 await app.Services.MigrateUsersModuleAsync();
+await app.Services.MigrateWorkItemsModuleAsync();
 
 app.UseFastEndpoints(config => config.Errors.UseProblemDetails(problemDetails =>
 {

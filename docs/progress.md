@@ -6,7 +6,7 @@ Status values: Not started, In progress, In review (findings reported, waiting f
 
 ## Latest test run
 
-After CR-001 step 12 (10 December 2026): build with warnings as errors is clean; Users unit tests 44 passed, WorkItems unit tests 27 passed, integration tests 30 passed (against PostgreSQL 16 in Testcontainers), architecture tests 20 passed (121 in total, 0 failed, 0 skipped). `bash scripts/check-coverage.sh`: line coverage 88.3% (599 of 678 lines), minimum 80%. Docker must be running.
+After CR-001 step 13 and the fixes of review 7 (10 December 2026): build with warnings as errors is clean; Users unit tests 44 passed, WorkItems unit tests 33 passed, integration tests 32 passed (against PostgreSQL 16 in Testcontainers), architecture tests 20 passed (129 in total, 0 failed, 0 skipped). `bash scripts/check-coverage.sh`: line coverage 85.2% (681 of 799 lines), minimum 80%. Docker must be running.
 
 ## Steps
 
@@ -32,7 +32,8 @@ After CR-001 step 12 (10 December 2026): build with warnings as errors is clean;
 | CR-001 documents | Decision record 0002, specification, plan | Done (approved by the human) | none | none | Human review |
 | 11 | Packages, `docker-compose.yml`, `dotnet-ef` local tool, connection string, module registration that requires it | Done; not committed | `dotnet-central-package-management` | 118 passed; coverage 92.5%; compose database healthy (PostgreSQL 16.16); service started with the connection string and answered `POST /users` with 201; without it, startup stops with "The Users module needs the connection string 'ConnectionStrings:WorkItemTracker'." | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
 | 12 | Users persistence on PostgreSQL, startup migration, error 23505 translation; the integration test fixture | Done; not committed | `dotnet-skills:efcore-patterns` | 121 passed; coverage 88.3%; criteria 1 to 6 and 17 pass. Service run against the compose database: 201, then 409 for the same name in upper case; schema `users` holds `users` and `__EFMigrationsHistory`, with index `ux_users_normalized_username` | Review 6 (steps 11 and 12): 0 high, 0 medium, 6 low, all fixed. Security review: no findings |
-| 13 to 16 | See `docs/plan.md` section 5.1 | Not started | | | |
+| 13 | WorkItems persistence on PostgreSQL, creation time cut to whole microseconds, startup migration | Done; not committed | `ddd`, `dotnet-skills:efcore-patterns` | 129 passed; coverage 85.2%; criteria 7 to 12 pass. Service run against the compose database: create user, create work item, list returns it; schemas `users` and `work_items` each hold their table and migration history, with index `ix_work_items_assignee_id_created_at_utc_id` | Review 7: 0 high, 1 medium, 1 low, both fixed. Security review: no findings |
+| 14 to 16 | See `docs/plan.md` section 5.1 | Not started | | | |
 
 What step 11 changed:
 - `Directory.Packages.props`: `Npgsql.EntityFrameworkCore.PostgreSQL` 8.0.11, `Microsoft.EntityFrameworkCore.Design` 8.0.34, `Microsoft.EntityFrameworkCore.Relational` 8.0.34, `Testcontainers.PostgreSql` 4.17.0 (version only in step 11; the integration tests reference it since step 12, see below).
@@ -51,6 +52,16 @@ What step 12 changed:
 - Integration tests: `PostgreSqlServer` starts one `postgres:16` container per test run; `WorkItemTrackerFactory` gives each test class its own database name, set through `UseSetting`, and the host's startup migration creates it. All integration test classes use this factory.
 - New tests: `HandleAsync_WhenSaveFindsUsernameTaken_ReturnsConflict` (handler, hand-written fake repository), `CreateDbContext_UsesPostgreSqlWithEverythingInUsersSchema` (design-time factory), `AddAsync_WhenNormalizedUsernameExists_ReturnsUsernameTaken` (criterion 17, against PostgreSQL, bypassing the handler's check).
 - Not covered by a test yet: the generated `UsersDbContextModelSnapshot` (step 14's model check, criterion 19, will run it), the migration's `Down` method, and the branch of `UserRepository` where a database error that is not this index is rethrown.
+
+What step 13 changed:
+- `WorkItemsDbContext` uses `UseNpgsql` with default schema `work_items` and its migration history in that schema, through `WorkItemsInfrastructureExtensions.UsePostgreSql`, shared with the new `WorkItemsDbContextDesignTimeFactory`.
+- `WorkItemConfiguration`: table `work_items`, columns `id`, `name`, `assignee_id`, `created_at_utc`, index `ix_work_items_assignee_id_created_at_utc_id` on (`assignee_id`, `created_at_utc`, `id`), which replaces the earlier index on (`AssigneeId`, `CreatedAtUtc`). No foreign key to the Users schema. First migration `InitialWorkItems`, created with `dotnet ef migrations add` and not edited.
+- `WorkItem.Create` cuts the creation time to whole microseconds after converting it to universal time. The specification allowed the handler or the domain; the domain was chosen, following the `ddd` skill, so the rule holds for every caller and sits next to the conversion to universal time.
+- `WorkItemsModule.MigrateWorkItemsModuleAsync` applies the migrations; `Program.cs` calls it after the Users migration.
+- The in-memory package moved from `WorkItems.Infrastructure` to `WorkItems.UnitTests`. No Infrastructure project references it any more.
+- New tests: `Create_WithTicksBelowOneMicrosecond_CutsToWholeMicroseconds` (theory over 0, 1, 9, 10 and 19 extra ticks), `CreateDbContext_UsesPostgreSqlWithEverythingInWorkItemsSchema`, and `ListWorkItems_WhenClockHasTicksBelowOneMicrosecond_ReturnsCreationTimeAsCreated` (against PostgreSQL). The last one was checked to fail when the cut is removed: the list then returns a different time than the create response.
+- Not covered by a test yet: the generated `WorkItemsDbContextModelSnapshot` (step 14, criterion 19) and the migration's `Down` method.
+- Items created at the same instant are ordered by `id` in both the in-memory unit tests and PostgreSQL: .NET 8 compares a `Guid` in the same order as PostgreSQL compares a `uuid`. `ListWorkItems_WithSameCreationTime_OrdersByIdentifier` (added after review 7) checks this against PostgreSQL. A first version of this note said the two could differ; review 7 found that was wrong.
 
 ## Commits
 
@@ -79,6 +90,7 @@ The first commits came after step 5 (see "Differences from the plan"); after tha
 | `2ba6619` | After delivery: GitHub Actions workflow and `Dockerfile` (see "Differences from the plan") |
 | `1e59fd3` | `ai-journey/toolchain.md`: the software development kit line no longer names the versions on one machine |
 | `2eb2447` | `ErrorCatalogueTests` also checks error methods, such as `WorkItems.AssigneeNotFound(id)`, not only error fields |
+| `c975785` | CR-001: decision record 0002, specification and plan; steps 11 and 12 with the fixes from review 6 |
 
 ## Acceptance criteria
 
@@ -191,6 +203,21 @@ A separate session ran the read-only review (prompt beginning "Follow docs/revie
 After the fixes: build with warnings as errors is clean; 121 tests passed; line coverage 88.3% (599 of 678 lines).
 
 `/security-review` of the same changes found no vulnerability; no candidate reached confidence 8. Rejected candidates included SQL injection (all queries go through Entity Framework with parameters), the development-only credentials (bound to `127.0.0.1`, no connection string in production settings or the image) and leaking database details from the error 23505 catch (only the existing 409 is returned; other errors stay a generic 500).
+
+## Review 7: CR-001 step 13
+
+A separate session ran the read-only review (prompt beginning "Follow docs/reviewer.md exactly") with the `dotnet-clean-code-review` skill. It rebuilt with warnings as errors (0 warnings), ran all 128 tests (all passed) and ran `dotnet ef migrations has-pending-model-changes` for WorkItems (no changes). It did not run the coverage script. The human read the findings and asked for both to be fixed.
+
+| Number | Severity | Finding | Decision | Result |
+|---|---|---|---|---|
+| 7.1 | Medium | No integration test against PostgreSQL checked that items created at the same instant are ordered by `id`; only an in-memory unit test did. | Fix | New test `ListWorkItems_WithSameCreationTime_OrdersByIdentifier`: three items at one instant come back in ascending `id` order. It passed three runs in a row with fresh random identifiers. |
+| 7.2 | Low | The step 13 note that the in-memory provider and PostgreSQL may order ties differently was very likely wrong. | Fix | The test from 7.1 confirmed both order the same way; the note was corrected. |
+
+After the fixes: build with warnings as errors is clean; 129 tests passed; line coverage 85.2% (681 of 799 lines).
+
+The reviewer also noted that `CLAUDE.md` (lines 9, 57 and 94) and `docs/architecture.md` still describe the in-memory database, and that `CLAUDE.md` line 57 now contradicts the code. Step 16 covers them.
+
+`/security-review` of step 13 found no vulnerability; no candidate reached confidence 8. Rejected candidates included SQL injection (all queries go through Entity Framework with parameters), the missing foreign key to the Users schema (by design, decision records 0001 and 0002) and the missing per-user access check on the list (no authentication by design).
 
 ## Differences from the plan
 

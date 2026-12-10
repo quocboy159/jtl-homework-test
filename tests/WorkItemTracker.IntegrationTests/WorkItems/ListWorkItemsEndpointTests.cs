@@ -46,6 +46,47 @@ public sealed class ListWorkItemsEndpointTests : IClassFixture<WorkItemTrackerFa
     }
 
     [Fact]
+    public async Task ListWorkItems_WithSameCreationTime_OrdersByIdentifier()
+    {
+        // Arrange
+        var assignee = await _client.CreateUserAsync("list.ties");
+        var sameInstant = _clock.GetUtcNow().AddHours(2);
+        List<WorkItemBody> created =
+        [
+            await CreateWorkItemAtAsync("Tie one", assignee, sameInstant),
+            await CreateWorkItemAtAsync("Tie two", assignee, sameInstant),
+            await CreateWorkItemAtAsync("Tie three", assignee, sameInstant),
+        ];
+
+        // Act
+        var response = await _client.GetAsync($"/work-items?assigneeId={assignee}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var workItems = await response.Content.ReadFromJsonAsync<List<WorkItemBody>>();
+        workItems.ShouldNotBeNull();
+        workItems.ShouldBe(created.OrderBy(workItem => workItem.Id).ToList());
+    }
+
+    [Fact]
+    public async Task ListWorkItems_WhenClockHasTicksBelowOneMicrosecond_ReturnsCreationTimeAsCreated()
+    {
+        // Arrange
+        var assignee = await _client.CreateUserAsync("list.precise");
+        var created = await CreateWorkItemAtAsync("Precise", assignee, _clock.GetUtcNow().AddHours(1).AddTicks(7));
+
+        // Act
+        var response = await _client.GetAsync($"/work-items?assigneeId={assignee}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var workItems = await response.Content.ReadFromJsonAsync<List<WorkItemBody>>();
+        workItems.ShouldNotBeNull();
+        workItems.ShouldBe([created]);
+        (created.CreatedAtUtc.Ticks % TimeSpan.TicksPerMicrosecond).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task ListWorkItems_ForUserWithoutItems_ReturnsEmptyList()
     {
         // Arrange

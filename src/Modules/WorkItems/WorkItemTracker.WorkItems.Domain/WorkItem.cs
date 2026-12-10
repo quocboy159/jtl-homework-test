@@ -28,7 +28,10 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
 
     /// <param name="name">A name that already passed <see cref="WorkItemName.Create"/>.</param>
     /// <param name="assigneeId">An assignee that already passed <see cref="AssigneeId.Create"/>.</param>
-    /// <param name="createdAtUtc">The current time, from the caller's clock, so tests can fix it.</param>
+    /// <param name="createdAtUtc">
+    /// The current time, from the caller's clock, so tests can fix it. It is kept in universal time and cut to
+    /// whole microseconds, the precision the database stores, so a work item reads back exactly as it was created.
+    /// </param>
     public static WorkItem Create(WorkItemName name, AssigneeId assigneeId, DateTimeOffset createdAtUtc)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -37,6 +40,9 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
             throw new ArgumentException("An assignee must be created through AssigneeId.Create.", nameof(assigneeId));
         }
 
-        return new WorkItem(WorkItemId.New(), name, assigneeId, createdAtUtc.ToUniversalTime());
+        var universal = createdAtUtc.ToUniversalTime();
+        var wholeMicroseconds = universal.AddTicks(-(universal.Ticks % TimeSpan.TicksPerMicrosecond));
+
+        return new WorkItem(WorkItemId.New(), name, assigneeId, wholeMicroseconds);
     }
 }

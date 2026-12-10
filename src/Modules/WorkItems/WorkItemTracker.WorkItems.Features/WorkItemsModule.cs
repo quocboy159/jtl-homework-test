@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -6,6 +7,7 @@ using WorkItemTracker.WorkItems.Features.CreateWorkItem;
 using WorkItemTracker.WorkItems.Features.GetWorkItemsByAssignee;
 using WorkItemTracker.WorkItems.Features.Shared;
 using WorkItemTracker.WorkItems.Infrastructure;
+using WorkItemTracker.WorkItems.Infrastructure.Persistence;
 
 namespace WorkItemTracker.WorkItems.Features;
 
@@ -35,5 +37,16 @@ public static class WorkItemsModule
             GetWorkItemsByAssigneeQueryHandler>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Applies the WorkItems migrations (schema <c>work_items</c>) when the service starts. Safe while one instance
+    /// runs (docs/adr/0002). Migrating also creates the database when it does not exist yet.
+    /// </summary>
+    public static async Task MigrateWorkItemsModuleAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<WorkItemsDbContext>();
+        await dbContext.Database.MigrateAsync(cancellationToken);
     }
 }
